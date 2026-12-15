@@ -74,47 +74,57 @@ export default function PhoneLayout({
   isDarkMode,
   mode,
   now,
-  hasDeviceControls,
+  site,
   onToggleDarkMode,
   onToggleMode,
 }: {
   isDarkMode: boolean;
   mode: ViewMode;
   now: DateTime;
-  hasDeviceControls: boolean;
+  /**
+   * "homestation": opened over Tailscale (hub-api answers) -- lights, TV & PC,
+   * the radio as a remote for the TV, weather and mics.
+   * "radio": the GitHub Pages copy -- the same page cut down to the player and
+   * stations, playing on this device. null while still checking.
+   */
+  site: "homestation" | "radio" | null;
   onToggleDarkMode: () => void;
   onToggleMode: () => void;
 }) {
   const pageBg = isDarkMode ? "#0d0f14" : "#f2f2f7";
   const muted = isDarkMode ? "whiteAlpha.600" : "gray.500";
+  const isHome = site === "homestation";
+  const isRadio = site === "radio";
 
   const day = mode === "tomorrow" ? now.plus({ days: 1 }) : now;
 
   return (
     <Box h="100%" overflowY="auto" overflowX="hidden" bg={pageBg} px="14px" pt="18px" pb="40px" textAlign="left">
-      <Flex align="center" justify="space-between" mb="16px" px="4px">
+      <Flex align="center" justify="space-between" mb="16px" px="4px" minH="52px">
         <Box>
-          <Text fontSize="13px" fontWeight="semibold" color={muted} textTransform="uppercase" letterSpacing="0.04em">
-            {day.toFormat("cccc, LLL d")}
-            {mode === "tomorrow" && " · Tomorrow"}
-          </Text>
-          <Text fontSize="34px" fontWeight="bold" lineHeight={1.05}>
-            {now.toLocaleString(DateTime.TIME_SIMPLE)}
+          {isHome && (
+            <Text fontSize="13px" fontWeight="semibold" color={muted} textTransform="uppercase" letterSpacing="0.04em">
+              {day.toFormat("cccc, LLL d")}
+              {mode === "tomorrow" && " · Tomorrow"}
+            </Text>
+          )}
+          <Text fontSize="34px" fontWeight="bold" lineHeight={1.05} letterSpacing="-0.01em">
+            {isHome ? "HomeStation" : isRadio ? "RadioPlayer" : ""}
           </Text>
         </Box>
         <HStack spacing="8px">
           <NightModeToggle isDarkMode={isDarkMode} onToggle={onToggleDarkMode} />
-          <RightNowTomorrowToggle mode={mode} onToggle={onToggleMode} isDarkMode={isDarkMode} />
+          {isHome && <RightNowTomorrowToggle mode={mode} onToggle={onToggleMode} isDarkMode={isDarkMode} />}
         </HStack>
       </Flex>
 
       <VStack spacing="12px" align="stretch">
-        {hasDeviceControls && (
+        {isHome && (
           <Card dark={isDarkMode} title="Bedroom lights" icon={<FaRegLightbulb />}>
             <LightControls isDarkMode={isDarkMode} phone />
           </Card>
         )}
-        {hasDeviceControls && (
+        {isHome && (
           <Card dark={isDarkMode} title="TV & PC" icon={<FaTv />}>
             <DeviceControls isDarkMode={isDarkMode} phone />
           </Card>
@@ -125,25 +135,28 @@ export default function PhoneLayout({
         </Card>
 
         <Card dark={isDarkMode} title="Stations" icon={<FaMusic />} p="4px">
-          <RadioPanel isDarkMode={isDarkMode} phone />
+          <RadioPanel isDarkMode={isDarkMode} phone listenOnly={isRadio} />
         </Card>
 
+        {isHome && (
+          <>
+            <Card dark={isDarkMode} title="Hourly" icon={<FaClock />} p="10px">
+              <Box h="112px">
+                <Weather isPortrait={true} isPhone mode={mode} isDarkMode={isDarkMode} />
+              </Box>
+            </Card>
 
-        <Card dark={isDarkMode} title="Hourly" icon={<FaClock />} p="10px">
-          <Box h="112px">
-            <Weather isPortrait={true} isPhone mode={mode} isDarkMode={isDarkMode} />
-          </Box>
-        </Card>
+            <Card dark={isDarkMode} p="0" h="318px">
+              <WeeklyForecast isDarkMode={isDarkMode} isPhone />
+            </Card>
 
-        <Card dark={isDarkMode} p="0" h="318px">
-          <WeeklyForecast isDarkMode={isDarkMode} isPhone />
-        </Card>
-
-        <Card dark={isDarkMode} title="Open mics" icon={<FaMicrophone />} p="0" h="420px">
-          <Box h="100%">
-            <OpenMicsToday isPortrait={true} mode={mode} isDarkMode={isDarkMode} />
-          </Box>
-        </Card>
+            <Card dark={isDarkMode} title="Open mics" icon={<FaMicrophone />} p="0" h="420px">
+              <Box h="100%">
+                <OpenMicsToday isPortrait={true} mode={mode} isDarkMode={isDarkMode} />
+              </Box>
+            </Card>
+          </>
+        )}
       </VStack>
     </Box>
   );

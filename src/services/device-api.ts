@@ -20,14 +20,19 @@ export function deviceGet<T>(path: string): Promise<T> {
   });
 }
 
-export function useDeviceAvailable(): boolean {
-  const [available, setAvailable] = useState(false);
+/** Whether hub-api is serving this page (null while checking). */
+export function useHubStatus(): boolean | null {
+  const [available, setAvailable] = useState<boolean | null>(null);
   useEffect(() => {
     deviceGet<{ available?: boolean }>("status")
       .then((body) => setAvailable(body?.available === true))
       .catch(() => setAvailable(false));
   }, []);
   return available;
+}
+
+export function useDeviceAvailable(): boolean {
+  return useHubStatus() === true;
 }
 
 /** Shared face for every control-strip button (soft, translucent, faint shadow). */

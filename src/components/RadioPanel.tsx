@@ -2,6 +2,7 @@ import { Box, Flex, HStack, Input, Slider, SliderFilledTrack, SliderThumb, Slide
 import { useState, type KeyboardEvent } from "react";
 import { FaBroadcastTower, FaCheck, FaSave, FaSpotify, FaTimes } from "react-icons/fa";
 import LoginButton from "./LoginButton";
+import { RADIO_TILE_COLORS, clock } from "../services/radio-format";
 import { usePlayer, type Station } from "../services/player-context";
 
 /**
@@ -14,22 +15,6 @@ import { usePlayer, type Station } from "../services/player-context";
  * Also keeps the Google sign-in button (it used to sit in the calendar's
  * header, and the mic list needs it).
  */
-
-// One colour per radio tile, in order.
-export const RADIO_TILE_COLORS = [
-  "linear-gradient(135deg, #e0453a, #a3182b)",
-  "linear-gradient(135deg, #2f7de1, #173f99)",
-  "linear-gradient(135deg, #f0a030, #b4561a)",
-  "linear-gradient(135deg, #2fb58f, #137058)",
-];
-
-export function clock(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = String(s % 60).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
-}
 
 /** Small x in a video tile's corner. Double-click removes the video; a single click only arms it (turns red) as a hint. */
 function RemoveButton({ name, onRemove }: { name: string; onRemove: () => void }) {
@@ -68,7 +53,7 @@ function RemoveButton({ name, onRemove }: { name: string; onRemove: () => void }
   );
 }
 
-function Tile({ station, index, selected, onSelect, onRemove }: { station: Station; index: number; selected: boolean; onSelect: () => void; onRemove: () => void }) {
+function Tile({ station, index, selected, onSelect, onRemove }: { station: Station; index: number; selected: boolean; onSelect: () => void; onRemove?: () => void }) {
   const isVideo = station.type === "youtube";
   return (
     <Box
@@ -88,7 +73,7 @@ function Tile({ station, index, selected, onSelect, onRemove }: { station: Stati
       aria-pressed={selected}
       cursor="pointer"
     >
-      {isVideo && <RemoveButton name={station.name} onRemove={onRemove} />}
+      {isVideo && onRemove && <RemoveButton name={station.name} onRemove={onRemove} />}
       {isVideo ? (
         <Text
           position="absolute"
@@ -118,7 +103,12 @@ function Tile({ station, index, selected, onSelect, onRemove }: { station: Stati
   );
 }
 
-export default function RadioPanel({ isDarkMode, phone = false }: { isDarkMode: boolean; phone?: boolean }) {
+/**
+ * listenOnly (the RadioPlayer site on GitHub Pages): just the tiles and the
+ * scrubber -- no save, link box, Spotify, sign-in or remove buttons, which all need
+ * hub-api on this PC.
+ */
+export default function RadioPanel({ isDarkMode, phone = false, listenOnly = false }: { isDarkMode: boolean; phone?: boolean; listenOnly?: boolean }) {
   const player = usePlayer();
   const { stations, current, time, duration } = player;
   const isVideo = current.type === "youtube";
@@ -190,11 +180,14 @@ export default function RadioPanel({ isDarkMode, phone = false }: { isDarkMode: 
               index={i}
               selected={s.id === current.id}
               onSelect={() => player.select(s.id)}
-              onRemove={() =>
-                player.removeStation(s.id).catch((err) => {
-                  console.error(err);
-                  setMessage({ text: "Couldn't remove that video", error: true });
-                })
+              onRemove={
+                listenOnly
+                  ? undefined
+                  : () =>
+                      player.removeStation(s.id).catch((err) => {
+                        console.error(err);
+                        setMessage({ text: "Couldn't remove that video", error: true });
+                      })
               }
             />
           ))}
@@ -232,6 +225,7 @@ export default function RadioPanel({ isDarkMode, phone = false }: { isDarkMode: 
         <Text w="3.6em" color={muted}>
           {isVideo ? clock(duration) : ""}
         </Text>
+        {!listenOnly && (
         <Box
           as="button"
           type="button"
@@ -252,9 +246,11 @@ export default function RadioPanel({ isDarkMode, phone = false }: { isDarkMode: 
         >
           {saved ? <FaCheck /> : <FaSave />}
         </Box>
+        )}
       </HStack>
 
       {/* Paste a YouTube link, press Enter to add it as a station; Spotify and sign-in beside it. */}
+      {!listenOnly && (
       <HStack spacing="0.5em" align="flex-start">
       <Box flex={1} minW={0}>
         <Input
@@ -302,6 +298,7 @@ export default function RadioPanel({ isDarkMode, phone = false }: { isDarkMode: 
           <LoginButton />
         </Box>
       </HStack>
+      )}
     </VStack>
   );
 }

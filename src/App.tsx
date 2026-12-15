@@ -12,7 +12,7 @@ import NightModeToggle from './components/NightModeToggle'
 import WindowControls from './components/WindowControls'
 import DeviceControls from './components/DeviceControls'
 import LightControls from './components/LightControls'
-import { useDeviceAvailable } from './services/device-api'
+import { useHubStatus } from './services/device-api'
 import WeeklyForecast from './components/WeeklyForecast'
 import PlayerProvider from './components/PlayerProvider'
 import RadioPanel from './components/RadioPanel'
@@ -28,14 +28,6 @@ const SHOW_CALENDAR = false
 const SHOW_TODO = false
 
 
-function readStoredDarkMode(): boolean {
-  try {
-    return localStorage.getItem('homestation-dark-mode') === 'true'
-  } catch {
-    return false
-  }
-}
-
 // After 9pm, default the Right Now/Tomorrow toggle to "tomorrow" -- this is
 // just the starting default (e.g. on load/reload), not a forced override of
 // whatever the viewer toggles it to afterward.
@@ -43,13 +35,10 @@ function getDefaultMode(): ViewMode {
   return DateTime.now().hour >= 21 ? 'tomorrow' : 'now';
 }
 
-// Same "on load" default rule as getDefaultMode, but keeps an earlier manual
-// preference for before 9pm (a stored "true" still wins), since only the
-// after-9pm default itself was asked to be unconditional.
-function getDefaultDarkMode(): boolean {
-  if (DateTime.now().hour >= 21) return true;
-  return readStoredDarkMode();
-}
+// Day/night follows the device's own light/dark setting (Windows' app mode on
+// the kiosk, the phone's appearance setting on a phone), and changes with it.
+// The sun/moon button flips it until the device setting next changes.
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
 
 function App() {
   const isPortrait = window.innerHeight > window.innerWidth;
@@ -57,9 +46,16 @@ function App() {
   const isPhone = window.innerWidth < 700;
   const [currentTime, setCurrentTime] = useState(DateTime.now());
   const [mode, setMode] = useState<ViewMode>(getDefaultMode);
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(getDefaultDarkMode);
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(darkQuery.matches);
+  useEffect(() => {
+    const follow = (e: MediaQueryListEvent) => setIsDarkMode(e.matches);
+    darkQuery.addEventListener('change', follow);
+    return () => darkQuery.removeEventListener('change', follow);
+  }, []);
   // Light buttons only exist where hub-api serves the page (not GitHub Pages / vite dev).
-  const hasDeviceControls = useDeviceAvailable();
+  // null while still checking.
+  const hubStatus = useHubStatus();
+  const hasDeviceControls = hubStatus === true;
 
   // Update time every 30 seconds
   useEffect(() => {
@@ -71,13 +67,7 @@ function App() {
   }, []);
 
   const toggleMode = () => setMode((m) => (m === 'now' ? 'tomorrow' : 'now'));
-  const toggleDarkMode = () => {
-    setIsDarkMode((d) => {
-      const next = !d;
-      try { localStorage.setItem('homestation-dark-mode', String(next)); } catch { /* per-viewer convenience only */ }
-      return next;
-    });
-  };
+  const toggleDarkMode = () => setIsDarkMode((d) => !d);
 
   // Explicit in both modes (not "undefined" for light) -- index.css's :root
   // background depends on the OS's prefers-color-scheme, which could
@@ -133,7 +123,7 @@ function App() {
         isDarkMode={isDarkMode}
         mode={mode}
         now={currentTime}
-        hasDeviceControls={hasDeviceControls}
+        site={hubStatus === null ? null : hubStatus ? 'homestation' : 'radio'}
         onToggleDarkMode={toggleDarkMode}
         onToggleMode={toggleMode}
       />

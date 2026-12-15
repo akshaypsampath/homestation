@@ -1,7 +1,7 @@
 import { Box, Flex, Icon, Slider, SliderFilledTrack, SliderThumb, SliderTrack, Text } from "@chakra-ui/react";
 import { FaBroadcastTower, FaPause, FaPlay, FaTv, FaVolumeDown, FaVolumeUp } from "react-icons/fa";
 import { usePlayer } from "../services/player-context";
-import { RADIO_TILE_COLORS, clock } from "./RadioPanel";
+import { RADIO_TILE_COLORS, clock } from "../services/radio-format";
 
 /**
  * Phone layout's player: station artwork, name, live / elapsed time, a round
