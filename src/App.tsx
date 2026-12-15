@@ -18,6 +18,7 @@ import PlayerProvider from './components/PlayerProvider'
 import RadioPanel from './components/RadioPanel'
 import RadioVolume from './components/RadioVolume'
 import { ControlStrip, StripDivider } from './components/ControlStrip'
+import PhoneLayout from './components/PhoneLayout'
 
 // Calendar and TODO list are hidden for now, not deleted: flip these back to
 // true to show them again. While the calendar is hidden its box holds the
@@ -128,31 +129,14 @@ function App() {
     <WindowControls isDarkMode={isDarkMode} />
     {
     isPhone ? (
-      // One column that scrolls: now playing and the controls first, then weather, stations, lists.
-      <Box h="100%" overflowY="auto" overflowX="hidden" px={3} pt={3} pb={8}>
-        <Flex justifyContent="space-between" alignItems="baseline" mb={3} px={1}>
-          <Heading size="md" color={headingColor}>{(mode === 'tomorrow' ? currentTime.plus({ days: 1 }) : currentTime).toLocaleString(DateTime.DATE_MED_WITH_WEEKDAY)}</Heading>
-          <Heading size="md" color="red">{currentTime.toLocaleString(DateTime.TIME_SIMPLE)}</Heading>
-        </Flex>
-        <VStack spacing={3} align="stretch">
-          <Box h="84px" borderRadius={24} overflow="hidden" bgGradient={radioBoxGradient}><RadioPlayer isPortrait={true}/></Box>
-          {hasDeviceControls && <LightControls isDarkMode={isDarkMode} bgGradient={radioBoxGradient} wrap/>}
-          {hasDeviceControls && (
-            <ControlStrip label={['PC', 'Settings']} isDarkMode={isDarkMode} bgGradient={radioBoxGradient} wrap>
-              <DeviceControls isDarkMode={isDarkMode} />
-            </ControlStrip>
-          )}
-          <ControlStrip label={['App', 'Settings']} isDarkMode={isDarkMode} bgGradient={radioBoxGradient} wrap>
-            <NightModeToggle isDarkMode={isDarkMode} onToggle={toggleDarkMode} />
-            <RightNowTomorrowToggle mode={mode} onToggle={toggleMode} isDarkMode={isDarkMode} />
-            <RadioVolume isDarkMode={isDarkMode} />
-          </ControlStrip>
-          <Box h="128px" borderRadius={24} overflow="hidden" bg={weatherBg} p={1}><Weather isPortrait={true} isPhone mode={mode} isDarkMode={isDarkMode}/></Box>
-          <Box h="380px" borderRadius={24} overflow="hidden" bgGradient={calendarBoxGradient}><RadioPanel isDarkMode={isDarkMode} /></Box>
-          <Box h="400px" borderRadius={24} overflow="hidden" bgGradient={listBoxGradient}><WeeklyForecast isDarkMode={isDarkMode} isPhone/></Box>
-          <Box h="420px" borderRadius={24} overflow="hidden" bgGradient={listBoxGradient}><OpenMicsToday isPortrait={true} mode={mode} isDarkMode={isDarkMode}/></Box>
-        </VStack>
-      </Box>
+      <PhoneLayout
+        isDarkMode={isDarkMode}
+        mode={mode}
+        now={currentTime}
+        hasDeviceControls={hasDeviceControls}
+        onToggleDarkMode={toggleDarkMode}
+        onToggleMode={toggleMode}
+      />
     ) : isPortrait ? (
       <>
         <Flex w="100%" justifyContent="space-between" alignItems="center" gap={4} px={4} py={2} mt="3vh" className="marquee" >

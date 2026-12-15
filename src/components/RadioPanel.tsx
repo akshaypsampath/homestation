@@ -16,14 +16,14 @@ import { usePlayer, type Station } from "../services/player-context";
  */
 
 // One colour per radio tile, in order.
-const RADIO_TILE_COLORS = [
+export const RADIO_TILE_COLORS = [
   "linear-gradient(135deg, #e0453a, #a3182b)",
   "linear-gradient(135deg, #2f7de1, #173f99)",
   "linear-gradient(135deg, #f0a030, #b4561a)",
   "linear-gradient(135deg, #2fb58f, #137058)",
 ];
 
-function clock(seconds: number): string {
+export function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
@@ -118,7 +118,7 @@ function Tile({ station, index, selected, onSelect, onRemove }: { station: Stati
   );
 }
 
-export default function RadioPanel({ isDarkMode }: { isDarkMode: boolean }) {
+export default function RadioPanel({ isDarkMode, phone = false }: { isDarkMode: boolean; phone?: boolean }) {
   const player = usePlayer();
   const { stations, current, time, duration } = player;
   const isVideo = current.type === "youtube";
@@ -171,10 +171,12 @@ export default function RadioPanel({ isDarkMode }: { isDarkMode: boolean }) {
   };
 
   return (
-    <VStack w="100%" h="100%" spacing="0.6em" p="0.8em" align="stretch" position="relative">
-      {/* All stations as a grid filling the panel; scrolls down if there are more than fit. */}
+    <VStack w="100%" h={phone ? "auto" : "100%"} spacing="0.6em" p="0.8em" align="stretch" position="relative">
+      {/* All stations as a grid filling the panel; scrolls down if there are more than fit.
+          On the phone the panel sizes to its tiles, up to four rows, then scrolls. */}
       <Box
-        flex={1}
+        flex={phone ? undefined : 1}
+        maxH={phone ? "calc(4 * 3.4em + 3 * 0.5em + 10px)" : undefined}
         minH={0}
         overflowY="auto"
         p="5px"

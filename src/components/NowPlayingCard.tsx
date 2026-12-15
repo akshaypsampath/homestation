@@ -1,0 +1,83 @@
+import { Box, Flex, Icon, Slider, SliderFilledTrack, SliderThumb, SliderTrack, Text } from "@chakra-ui/react";
+import { FaBroadcastTower, FaPause, FaPlay, FaVolumeDown, FaVolumeUp } from "react-icons/fa";
+import { usePlayer } from "../services/player-context";
+import { RADIO_TILE_COLORS, clock } from "./RadioPanel";
+
+/**
+ * Phone layout's player: station artwork, name, live / elapsed time, a round
+ * play-pause button, and the radio volume underneath (the kiosk keeps
+ * RadioPlayer + RadioVolume instead).
+ */
+export default function NowPlayingCard({ isDarkMode }: { isDarkMode: boolean }) {
+  const player = usePlayer();
+  const { current, isPlaying, time, duration, volume } = player;
+  const isVideo = current.type === "youtube";
+  const index = Math.max(0, player.stations.findIndex((s) => s.id === current.id));
+  const muted = isDarkMode ? "whiteAlpha.700" : "gray.500";
+
+  return (
+    <Box>
+      <Flex align="center" gap="12px">
+        <Box
+          flexShrink={0}
+          w="56px"
+          h="56px"
+          borderRadius="14px"
+          overflow="hidden"
+          boxShadow="0 2px 6px rgba(0,0,0,0.18)"
+          display="flex"
+          alignItems="center"
+          justifyContent="center"
+          color="white"
+          fontSize="22px"
+          background={
+            isVideo
+              ? `#222 center/cover url(https://i.ytimg.com/vi/${current.videoId}/mqdefault.jpg)`
+              : RADIO_TILE_COLORS[index % RADIO_TILE_COLORS.length]
+          }
+        >
+          {!isVideo && <FaBroadcastTower />}
+        </Box>
+        <Box flex={1} minW={0}>
+          <Text fontSize="16px" fontWeight="bold" lineHeight={1.2} noOfLines={1}>
+            {current.name}
+          </Text>
+          <Text fontSize="13px" color={muted} mt="2px">
+            {isVideo ? `${clock(time)} / ${clock(duration)}` : isPlaying ? "Live radio" : "Radio · paused"}
+          </Text>
+        </Box>
+        <Box
+          as="button"
+          type="button"
+          onClick={player.togglePlay}
+          flexShrink={0}
+          w="48px"
+          h="48px"
+          borderRadius="full"
+          bg={isDarkMode ? "whiteAlpha.900" : "gray.800"}
+          color={isDarkMode ? "gray.900" : "white"}
+          display="flex"
+          alignItems="center"
+          justifyContent="center"
+          fontSize="18px"
+          boxShadow="0 2px 6px rgba(0,0,0,0.2)"
+          transition="transform 0.1s ease"
+          _active={{ transform: "scale(0.94)" }}
+          aria-label={`${isPlaying ? "Pause" : "Play"} ${current.name}`}
+        >
+          <Icon as={isPlaying ? FaPause : FaPlay} ml={isPlaying ? 0 : "3px"} />
+        </Box>
+      </Flex>
+      <Flex align="center" gap="10px" mt="14px" color={muted} fontSize="14px">
+        <FaVolumeDown />
+        <Slider aria-label="Radio volume" value={volume} onChange={player.setVolume} min={0} max={1} step={0.05} focusThumbOnChange={false}>
+          <SliderTrack h="4px" bg={isDarkMode ? "whiteAlpha.300" : "blackAlpha.200"}>
+            <SliderFilledTrack bg={isDarkMode ? "whiteAlpha.800" : "gray.600"} />
+          </SliderTrack>
+          <SliderThumb boxSize="18px" boxShadow="0 1px 4px rgba(0,0,0,0.3)" />
+        </Slider>
+        <FaVolumeUp />
+      </Flex>
+    </Box>
+  );
+}

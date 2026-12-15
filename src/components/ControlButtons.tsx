@@ -1,5 +1,5 @@
-import { Box } from "@chakra-ui/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Box, HStack } from "@chakra-ui/react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { buttonColors } from "../services/device-api";
 
 /**
@@ -12,6 +12,37 @@ const REPEAT_DELAY_MS = 450;
 const REPEAT_INTERVAL_MS = 200;
 
 type Status = "idle" | "busy" | "ok" | "error";
+
+/**
+ * Phone layout: buttons fill their grid cell (full width, fixed 46px height)
+ * instead of being 2.6em squares, so a row of them spans the card evenly.
+ */
+const FluidContext = createContext(false);
+export const FluidButtons = FluidContext.Provider;
+
+function useSize() {
+  const fluid = useContext(FluidContext);
+  return fluid
+    ? ({ w: "100%", h: "46px", minW: 0, flexShrink: 1, fontSize: "17px" } as const)
+    : ({ w: "2.6em", h: "2.6em", flexShrink: 0, fontSize: "1.1em" } as const);
+}
+
+/**
+ * A mirrored minus/plus pair: two HoldButtons (side="left"/"right") 2px apart.
+ * In the phone grid it spans two columns, each half one column wide.
+ */
+export function ButtonPair({ children }: { children: ReactNode }) {
+  const fluid = useContext(FluidContext);
+  return fluid ? (
+    <HStack spacing="2px" gridColumn="span 2" w="100%" minW={0}>
+      {children}
+    </HStack>
+  ) : (
+    <HStack spacing="2px" flexShrink={0}>
+      {children}
+    </HStack>
+  );
+}
 
 /**
  * Square button that runs `action` and briefly flashes green/red with the
@@ -31,6 +62,7 @@ export function ActionButton({
   children: ReactNode;
 }) {
   const c = buttonColors(isDarkMode);
+  const size = useSize();
   const [status, setStatus] = useState<Status>("idle");
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -56,16 +88,13 @@ export function ActionButton({
       as="button"
       type="button"
       onClick={press}
-      flexShrink={0}
-      w="2.6em"
-      h="2.6em"
-      borderRadius="0.6em"
+      {...size}
+      borderRadius={size.w === "100%" ? "14px" : "0.6em"}
       bg={status === "busy" || selected ? c.pressed : c.bg}
       color={status === "error" ? "red.400" : status === "ok" ? "green.400" : c.fg}
       display="flex"
       alignItems="center"
       justifyContent="center"
-      fontSize="1.1em"
       cursor="pointer"
       boxShadow={selected ? `0 0 0 2px var(--chakra-colors-blue-200), ${c.shadow}` : c.shadow}
       transition="background 0.15s ease, color 0.15s ease, filter 0.15s ease"
@@ -100,10 +129,12 @@ export function HoldButton({
   side?: "left" | "right";
   children: ReactNode;
 }) {
-  const outer = "1.3em";
-  const inner = "0.2em";
+  const size = useSize();
+  const fluid = size.w === "100%";
+  const outer = fluid ? "23px" : "1.3em";
+  const inner = fluid ? "4px" : "0.2em";
   const radius =
-    side === "left" ? `${outer} ${inner} ${inner} ${outer}` : side === "right" ? `${inner} ${outer} ${outer} ${inner}` : "0.6em";
+    side === "left" ? `${outer} ${inner} ${inner} ${outer}` : side === "right" ? `${inner} ${outer} ${outer} ${inner}` : fluid ? "14px" : "0.6em";
   const c = buttonColors(isDarkMode);
   const timers = useRef<{ delay?: number; repeat?: number }>({});
   const [held, setHeld] = useState(false);
@@ -135,9 +166,8 @@ export function HoldButton({
       onKeyDown={(e: React.KeyboardEvent) => {
         if (e.key === "Enter" || e.key === " ") onStep();
       }}
-      flexShrink={0}
-      w="2.6em"
-      h="2.6em"
+      {...size}
+      flex={fluid ? 1 : undefined}
       borderRadius={radius}
       bg={held ? c.pressed : c.bg}
       color={c.fg}
@@ -145,7 +175,6 @@ export function HoldButton({
       display="flex"
       alignItems="center"
       justifyContent="center"
-      fontSize="1.1em"
       cursor="pointer"
       transition="background 0.1s ease, filter 0.15s ease"
       _hover={{ filter: "brightness(1.05)" }}

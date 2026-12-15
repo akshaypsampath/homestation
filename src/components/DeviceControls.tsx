@@ -1,8 +1,8 @@
-import { HStack } from "@chakra-ui/react";
 import { useRef } from "react";
 import { FaPowerOff, FaTv, FaVolumeDown, FaVolumeMute, FaVolumeUp } from "react-icons/fa";
 import { MdBrightnessHigh, MdBrightnessLow } from "react-icons/md";
-import { ActionButton, HoldButton } from "./ControlButtons";
+import { Box } from "@chakra-ui/react";
+import { ActionButton, ButtonPair, FluidButtons, HoldButton } from "./ControlButtons";
 import { StripDivider } from "./ControlStrip";
 import { devicePost, useDeviceAvailable } from "../services/device-api";
 
@@ -13,7 +13,7 @@ import { devicePost, useDeviceAvailable } from "../services/device-api";
  * (server/routes/device.js). Renders nothing where hub-api isn't serving the
  * page (GitHub Pages, vite dev), same as WindowControls.
  */
-export default function DeviceControls({ isDarkMode }: { isDarkMode: boolean }) {
+export default function DeviceControls({ isDarkMode, phone = false }: { isDarkMode: boolean; phone?: boolean }) {
   const available = useDeviceAvailable();
   // Each brightness step spawns a short helper on the server; while holding the
   // button, skip ticks until the last one lands rather than piling them up.
@@ -35,30 +35,31 @@ export default function DeviceControls({ isDarkMode }: { isDarkMode: boolean }) 
 
   // Order: volume first (it sits beside the App Settings strip's radio volume),
   // then brightness, then TV power.
-  return (
+  const divider = phone ? null : <StripDivider isDarkMode={isDarkMode} />;
+  const buttons = (
     <>
       {/* Each minus/plus pair is a mirrored pill: rounded outer ends, a thin gap down the middle. */}
-      <HStack spacing="2px" flexShrink={0}>
+      <ButtonPair>
         <HoldButton label="Volume down" side="left" onStep={() => stepVolume("down")} isDarkMode={isDarkMode}>
           <FaVolumeDown />
         </HoldButton>
         <HoldButton label="Volume up" side="right" onStep={() => stepVolume("up")} isDarkMode={isDarkMode}>
           <FaVolumeUp />
         </HoldButton>
-      </HStack>
+      </ButtonPair>
       <ActionButton label="Mute" action={() => devicePost("volume/mute")} isDarkMode={isDarkMode}>
         <FaVolumeMute />
       </ActionButton>
-      <StripDivider isDarkMode={isDarkMode} />
-      <HStack spacing="2px" flexShrink={0}>
+      {divider}
+      <ButtonPair>
         <HoldButton label="Brightness down" side="left" onStep={() => stepBrightness("down")} isDarkMode={isDarkMode}>
           <MdBrightnessLow />
         </HoldButton>
         <HoldButton label="Brightness up" side="right" onStep={() => stepBrightness("up")} isDarkMode={isDarkMode}>
           <MdBrightnessHigh />
         </HoldButton>
-      </HStack>
-      <StripDivider isDarkMode={isDarkMode} />
+      </ButtonPair>
+      {divider}
       <ActionButton label="TV on (HDMI 3)" action={() => devicePost("tv/on")} isDarkMode={isDarkMode}>
         <FaTv />
       </ActionButton>
@@ -66,5 +67,16 @@ export default function DeviceControls({ isDarkMode }: { isDarkMode: boolean }) 
         <FaPowerOff />
       </ActionButton>
     </>
+  );
+
+  // Phone: all seven on one even row (the pairs span two columns each).
+  return phone ? (
+    <FluidButtons value={true}>
+      <Box display="grid" gridTemplateColumns="repeat(7, minmax(0, 1fr))" gap="6px" role="group" aria-label="PC Settings">
+        {buttons}
+      </Box>
+    </FluidButtons>
+  ) : (
+    buttons
   );
 }

@@ -1,8 +1,8 @@
-import { Box, HStack, Text } from "@chakra-ui/react";
+import { Box, Text } from "@chakra-ui/react";
 import { useRef } from "react";
 import { FaFire, FaSnowflake } from "react-icons/fa";
 import { MdBrightnessHigh, MdBrightnessLow } from "react-icons/md";
-import { ActionButton, HoldButton } from "./ControlButtons";
+import { ActionButton, ButtonPair, FluidButtons, HoldButton } from "./ControlButtons";
 import { ControlStrip, StripDivider } from "./ControlStrip";
 import { devicePost, useDeviceAvailable } from "../services/device-api";
 
@@ -30,7 +30,7 @@ const COLORS = [
   { id: "magenta", label: "Magenta", color: "#e01ad0" },
 ];
 
-export default function LightControls({ isDarkMode, bgGradient, wrap = false }: { isDarkMode: boolean; bgGradient: string; wrap?: boolean }) {
+export default function LightControls({ isDarkMode, bgGradient = "", phone = false }: { isDarkMode: boolean; bgGradient?: string; phone?: boolean }) {
   const available = useDeviceAvailable();
   // Warmer/cooler and brighter/dimmer read both bulbs, then set them -- a few
   // seconds. While one is still going, skip presses (and held repeats)
@@ -51,57 +51,86 @@ export default function LightControls({ isDarkMode, bgGradient, wrap = false }: 
       });
   };
 
-  const divider = <StripDivider isDarkMode={isDarkMode} />;
-
-  return (
-    <ControlStrip label={["Bedroom", "Lights"]} isDarkMode={isDarkMode} bgGradient={bgGradient} fill wrap={wrap}>
-      <ActionButton label="Lights off (Alt+`)" action={scene("off")} isDarkMode={isDarkMode}>
-        <Text fontSize="0.7em" fontWeight="bold">
-          Off
+  const off = (
+    <ActionButton label="Lights off (Alt+`)" action={scene("off")} isDarkMode={isDarkMode}>
+      <Text fontSize="0.7em" fontWeight="bold">
+        Off
+      </Text>
+    </ActionButton>
+  );
+  const presets = PRESETS.map((p, i) => (
+    <ActionButton key={p.id} label={p.label} action={scene(p.id)} isDarkMode={isDarkMode}>
+      <Box
+        w="1.4em"
+        h="1.4em"
+        borderRadius="full"
+        background={p.color}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        boxShadow="inset 0 0 0 1px rgba(0,0,0,0.15)"
+      >
+        <Text fontSize="0.6em" fontWeight="bold" color="gray.800">
+          {i + 1}
         </Text>
-      </ActionButton>
-      {divider}
-      {PRESETS.map((p, i) => (
-        <ActionButton key={p.id} label={p.label} action={scene(p.id)} isDarkMode={isDarkMode}>
-          <Box
-            w="1.4em"
-            h="1.4em"
-            borderRadius="full"
-            background={p.color}
-            display="flex"
-            alignItems="center"
-            justifyContent="center"
-            boxShadow="inset 0 0 0 1px rgba(0,0,0,0.15)"
-          >
-            <Text fontSize="0.6em" fontWeight="bold" color="gray.800">
-              {i + 1}
-            </Text>
-          </Box>
-        </ActionButton>
-      ))}
-      {/* Mirrored minus/plus pairs, same shape as the header's brightness/volume pairs. */}
-      <HStack spacing="2px" flexShrink={0}>
+      </Box>
+    </ActionButton>
+  ));
+  // Mirrored minus/plus pairs, same shape as the header's brightness/volume pairs.
+  const pairs = (
+    <>
+      <ButtonPair>
         <HoldButton label="Dimmer" side="left" onStep={() => step("dimmer")} isDarkMode={isDarkMode}>
           <MdBrightnessLow />
         </HoldButton>
         <HoldButton label="Brighter" side="right" onStep={() => step("brighter")} isDarkMode={isDarkMode}>
           <MdBrightnessHigh />
         </HoldButton>
-      </HStack>
-      <HStack spacing="2px" flexShrink={0}>
+      </ButtonPair>
+      <ButtonPair>
         <HoldButton label="Warmer (Alt+-)" side="left" onStep={() => step("warmer")} isDarkMode={isDarkMode}>
           <FaFire />
         </HoldButton>
         <HoldButton label="Cooler (Alt+=)" side="right" onStep={() => step("cooler")} isDarkMode={isDarkMode}>
           <FaSnowflake />
         </HoldButton>
-      </HStack>
+      </ButtonPair>
+    </>
+  );
+  const colors = COLORS.map((c) => (
+    <ActionButton key={c.id} label={c.label} action={scene(c.id)} isDarkMode={isDarkMode}>
+      <Box w="1.4em" h="1.4em" borderRadius="full" background={c.color} boxShadow="inset 0 0 0 1px rgba(0,0,0,0.15)" />
+    </ActionButton>
+  ));
+
+  if (phone) {
+    // Phone: even rows that fill the card -- Off + presets, then the two pairs, then the colours.
+    return (
+      <FluidButtons value={true}>
+        <Box display="grid" gridTemplateColumns="repeat(7, minmax(0, 1fr))" gap="6px" role="group" aria-label="Bedroom Lights">
+          {off}
+          {presets}
+        </Box>
+        <Box display="grid" gridTemplateColumns="repeat(4, minmax(0, 1fr))" gap="6px" mt="6px">
+          {pairs}
+        </Box>
+        <Box display="grid" gridTemplateColumns="repeat(4, minmax(0, 1fr))" gap="6px" mt="6px">
+          {colors}
+        </Box>
+      </FluidButtons>
+    );
+  }
+
+  const divider = <StripDivider isDarkMode={isDarkMode} />;
+
+  return (
+    <ControlStrip label={["Bedroom", "Lights"]} isDarkMode={isDarkMode} bgGradient={bgGradient} fill>
+      {off}
       {divider}
-      {COLORS.map((c) => (
-        <ActionButton key={c.id} label={c.label} action={scene(c.id)} isDarkMode={isDarkMode}>
-          <Box w="1.4em" h="1.4em" borderRadius="full" background={c.color} boxShadow="inset 0 0 0 1px rgba(0,0,0,0.15)" />
-        </ActionButton>
-      ))}
+      {presets}
+      {pairs}
+      {divider}
+      {colors}
     </ControlStrip>
   );
 }
