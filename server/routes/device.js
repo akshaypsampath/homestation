@@ -14,6 +14,9 @@
 //   POST /device/stations/youtube        { url }     -> adds a YouTube station
 //   POST /device/stations/:id/position   { seconds } -> saves its play-from point
 //   POST /device/stations/:id/remove     -> removes a YouTube station
+//   GET  /device/player/stream?role=...  -> live events (see "Radio remote" below)
+//   POST /device/player/command          -> phone -> kiosk: play/pause, station, volume, ...
+//   POST /device/player/state            -> kiosk -> phones: what it's playing (this PC only)
 //   POST /device/spotify         Music key     -> opens the Spotify app
 //   /device/scenes/...           Alt+1..0, Alt+-, Alt+=, Alt+` -> the bedroom
 //                                light scenes; the same router as /api/scenes
@@ -27,7 +30,7 @@ import { Router } from 'express'
 import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-import { localHostOnly } from '../local-only.js'
+import { localHostOnly, thisMachineOnly } from '../local-only.js'
 import { PYTHON } from '../kasa.js'
 import scenesRouter from './scenes.js'
 import { addYouTube, readStations, removeStation, savePosition } from '../stations.js'
@@ -169,6 +172,71 @@ router.post('/brightness/:action', sameOriginOnly, async (req, res) => {
     console.error(`[device] brightness ${action} failed:`, err.message)
     res.status(500).json({ error: 'failed' })
   }
+})
+
+// --- Radio remote --------------------------------------------------------------
+// The kiosk page (opened on this PC) is the only thing that plays audio. A page
+// opened from another device over Tailscale is a remote: its player buttons
+// become commands relayed here to the kiosk, and the kiosk's playback state is
+// relayed back so the remote shows what's on. Both directions use one
+// server-sent-events stream per page.
+
+const COMMANDS = new Set(['select', 'toggle', 'setVolume', 'seek', 'savePosition', 'reloadStations'])
+const kiosks = new Set()
+const remotes = new Set()
+let lastState = null
+
+function send(res, event, data) {
+  res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+}
+function broadcastState() {
+  const state = kiosks.size && lastState ? { connected: true, ...lastState } : { connected: false }
+  for (const res of remotes) send(res, 'state', state)
+}
+
+router.get('/player/stream', (req, res) => {
+  const role = req.query.role === 'kiosk' ? 'kiosk' : 'remote'
+  // Only a page on this PC itself can be the player.
+  if (role === 'kiosk') return thisMachineOnly(req, res, () => openStream(req, res, role))
+  openStream(req, res, role)
+})
+
+function openStream(req, res, role) {
+  res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' })
+  res.flushHeaders()
+  res.write('retry: 3000\n\n')
+  const set = role === 'kiosk' ? kiosks : remotes
+  set.add(res)
+  if (role === 'remote') send(res, 'state', kiosks.size && lastState ? { connected: true, ...lastState } : { connected: false })
+  const ping = setInterval(() => res.write(': ping\n\n'), 20000)
+  req.on('close', () => {
+    clearInterval(ping)
+    set.delete(res)
+    if (role === 'kiosk' && !kiosks.size) broadcastState()
+  })
+}
+
+router.post('/player/command', sameOriginOnly, (req, res) => {
+  const { type, id, value } = req.body || {}
+  if (!COMMANDS.has(type)) return res.status(400).json({ error: 'unknown command' })
+  if (id !== undefined && typeof id !== 'string') return res.status(400).json({ error: 'bad id' })
+  if (value !== undefined && !Number.isFinite(value)) return res.status(400).json({ error: 'bad value' })
+  if (!kiosks.size) return res.status(409).json({ error: 'tv_player_offline' })
+  for (const k of kiosks) send(k, 'command', { type, id, value })
+  res.json({ ok: true })
+})
+
+router.post('/player/state', thisMachineOnly, sameOriginOnly, (req, res) => {
+  const b = req.body || {}
+  lastState = {
+    currentId: String(b.currentId || ''),
+    isPlaying: !!b.isPlaying,
+    volume: Number(b.volume) || 0,
+    time: Number(b.time) || 0,
+    duration: Number(b.duration) || 0,
+  }
+  broadcastState()
+  res.json({ ok: true })
 })
 
 export default router

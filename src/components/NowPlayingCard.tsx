@@ -1,5 +1,5 @@
 import { Box, Flex, Icon, Slider, SliderFilledTrack, SliderThumb, SliderTrack, Text } from "@chakra-ui/react";
-import { FaBroadcastTower, FaPause, FaPlay, FaVolumeDown, FaVolumeUp } from "react-icons/fa";
+import { FaBroadcastTower, FaPause, FaPlay, FaTv, FaVolumeDown, FaVolumeUp } from "react-icons/fa";
 import { usePlayer } from "../services/player-context";
 import { RADIO_TILE_COLORS, clock } from "./RadioPanel";
 
@@ -14,6 +14,16 @@ export default function NowPlayingCard({ isDarkMode }: { isDarkMode: boolean }) 
   const isVideo = current.type === "youtube";
   const index = Math.max(0, player.stations.findIndex((s) => s.id === current.id));
   const muted = isDarkMode ? "whiteAlpha.700" : "gray.500";
+  // Over Tailscale this card is a remote for the TV's player.
+  const remote = player.remote;
+  const offline = !!remote && !remote.connected;
+  const status = offline
+    ? "TV player isn't open"
+    : isVideo
+      ? `${clock(time)} / ${clock(duration)}`
+      : isPlaying
+        ? "Live radio"
+        : "Radio · paused";
 
   return (
     <Box>
@@ -42,14 +52,17 @@ export default function NowPlayingCard({ isDarkMode }: { isDarkMode: boolean }) 
           <Text fontSize="16px" fontWeight="bold" lineHeight={1.2} noOfLines={1}>
             {current.name}
           </Text>
-          <Text fontSize="13px" color={muted} mt="2px">
-            {isVideo ? `${clock(time)} / ${clock(duration)}` : isPlaying ? "Live radio" : "Radio · paused"}
-          </Text>
+          <Flex align="center" gap="5px" fontSize="13px" color={offline ? "orange.400" : muted} mt="2px">
+            {remote && <FaTv />}
+            <Text>{remote && !offline ? `On TV · ${status}` : status}</Text>
+          </Flex>
         </Box>
         <Box
           as="button"
           type="button"
           onClick={player.togglePlay}
+          disabled={offline}
+          opacity={offline ? 0.4 : 1}
           flexShrink={0}
           w="48px"
           h="48px"

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import bundledStations from "../config/radio-stations.json";
 import { PlayerContext, type PlayerState, type Station, type YouTubeStation } from "../services/player-context";
+import RemotePlayer from "./RemotePlayer";
 
 /**
  * Plays the selected station: radio streams through an <audio> element,
@@ -9,7 +10,18 @@ import { PlayerContext, type PlayerState, type Station, type YouTubeStation } fr
  *
  * Stations come from src/config/radio-stations.json: bundled into the build
  * as a fallback, and read/written live through hub-api (server/stations.js).
+ *
+ * Three ways a page plays:
+ * - Opened on this PC (the TV kiosk): plays here, and is also the player that
+ *   phones on Tailscale control -- it obeys commands relayed by hub-api and
+ *   reports what it's playing (server/routes/device.js "Radio remote").
+ * - Opened from another device where hub-api answers (Tailscale): a remote
+ *   (RemotePlayer.tsx). Nothing plays on that device; it drives the TV.
+ * - Anywhere else (GitHub Pages): plays on that device, on its own.
  */
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const ON_THIS_PC = LOCAL_HOSTS.has(window.location.hostname);
 
 /** A saved position closer than this to the end restarts the video instead. */
 const RESTART_IF_LEFT_S = 5 * 60;
@@ -76,6 +88,21 @@ async function postJson<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export default function PlayerProvider({ children }: { children: ReactNode }) {
+  // Away from this PC, start as a remote (which never makes sound) until it's
+  // clear hub-api isn't there, then fall back to playing locally.
+  const [mode, setMode] = useState<"kiosk" | "remote" | "local">(ON_THIS_PC ? "kiosk" : "remote");
+  useEffect(() => {
+    if (ON_THIS_PC) return;
+    fetch("/device/status")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => setMode(body?.available === true ? "remote" : "local"))
+      .catch(() => setMode("local"));
+  }, []);
+  if (mode === "remote") return <RemotePlayer>{children}</RemotePlayer>;
+  return <LocalPlayer kiosk={mode === "kiosk"}>{children}</LocalPlayer>;
+}
+
+function LocalPlayer({ children, kiosk }: { children: ReactNode; kiosk: boolean }) {
   const [stations, setStations] = useState<Station[]>(bundledStations.stations as Station[]);
   const [canEdit, setCanEdit] = useState(false);
   // `n` changes on every click, so picking the current station again re-runs the effect below.
@@ -244,6 +271,7 @@ export default function PlayerProvider({ children }: { children: ReactNode }) {
       time,
       duration,
       canEdit,
+      remote: null,
       attachVideo,
       select,
       next: () => step(1),
@@ -293,6 +321,68 @@ export default function PlayerProvider({ children }: { children: ReactNode }) {
       },
     };
   }, [stations, current, isPlaying, volume, time, duration, canEdit, attachVideo, rememberPosition]);
+
+  // --- Kiosk: the player phones control over Tailscale ---------------------------
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  // Bumped each time the command stream (re)connects, so the state is re-sent
+  // after a hub-api restart even if nothing else changed.
+  const [streamEpoch, setStreamEpoch] = useState(0);
+
+  useEffect(() => {
+    if (!kiosk) return;
+    const es = new EventSource("/device/player/stream?role=kiosk");
+    es.addEventListener("open", () => setStreamEpoch((n) => n + 1));
+    es.addEventListener("command", (e) => {
+      let cmd: { type?: string; id?: string; value?: number };
+      try {
+        cmd = JSON.parse((e as MessageEvent).data);
+      } catch {
+        return;
+      }
+      const p = stateRef.current;
+      switch (cmd.type) {
+        case "select":
+          if (cmd.id && p.stations.some((s) => s.id === cmd.id)) p.select(cmd.id);
+          break;
+        case "toggle":
+          p.togglePlay();
+          break;
+        case "setVolume":
+          if (typeof cmd.value === "number") p.setVolume(Math.min(1, Math.max(0, cmd.value)));
+          break;
+        case "seek":
+          if (typeof cmd.value === "number") p.seek(Math.max(0, cmd.value));
+          break;
+        case "savePosition":
+          p.savePosition().catch((err) => console.error(err));
+          break;
+        case "reloadStations":
+          fetch("/device/stations")
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+              const list: Station[] | undefined = data?.stations;
+              if (!Array.isArray(list) || !list.length) return;
+              setStations(list);
+              // The playing video was removed from a phone: move to the first station.
+              if (!list.some((s) => s.id === currentRef.current.id)) {
+                if (ytReady.current) yt.current?.pauseVideo();
+                setSelection((sel) => ({ id: list[0].id, n: sel.n + 1 }));
+              }
+            })
+            .catch(() => {});
+          break;
+      }
+    });
+    return () => es.close();
+  }, [kiosk]);
+
+  const wholeTime = Math.floor(time);
+  const wholeDuration = Math.floor(duration);
+  useEffect(() => {
+    if (!kiosk) return;
+    postJson("player/state", { currentId: current.id, isPlaying, volume, time: wholeTime, duration: wholeDuration }).catch(() => {});
+  }, [kiosk, current.id, isPlaying, volume, wholeTime, wholeDuration, streamEpoch]);
 
   return (
     <PlayerContext.Provider value={state}>

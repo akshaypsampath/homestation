@@ -204,6 +204,11 @@ already exists for 127.0.0.1:8765 is a separate app; leave it alone.
 - Set up on this PC: `https://desktop-b5a1ssc.tailca8d19.ts.net:8443/homestation/`.
   The serve setting persists across reboots; if Tailscale isn't up when
   hub-api starts, hub-api keeps checking every 30s until it is.
+- Over Tailscale the radio is a **remote for the TV**: the page plays
+  nothing itself; its player buttons are relayed to the kiosk page
+  (`/device/player/*` in routes/device.js) and the kiosk's playback streams
+  back. Only a page opened on this PC can be the player. The GitHub Pages
+  copy can't reach hub-api, so it plays on whatever device opens it.
 - `HUB_ALLOWED_HOSTS` (comma-separated) adds more hostnames; `HUB_TAILSCALE=0`
   turns the automatic Tailscale name off.
 

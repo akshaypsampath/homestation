@@ -42,6 +42,12 @@ export interface PlayerState {
   attachVideo: (el: HTMLElement | null) => void;
   /** Whether stations can be added/saved (hub-api is serving the page). */
   canEdit: boolean;
+  /**
+   * Set when this page is a remote for the TV kiosk's player (opened over
+   * Tailscale): everything above reflects and controls the kiosk, and nothing
+   * plays here. `connected` is false while the kiosk page isn't open.
+   */
+  remote: { connected: boolean } | null;
 }
 
 export const PlayerContext = createContext<PlayerState | null>(null);

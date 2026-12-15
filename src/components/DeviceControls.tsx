@@ -33,12 +33,10 @@ export default function DeviceControls({ isDarkMode, phone = false }: { isDarkMo
 
   const stepVolume = (dir: "up" | "down") => devicePost(`volume/${dir}`).catch((err) => console.error(err));
 
-  // Order: volume first (it sits beside the App Settings strip's radio volume),
-  // then brightness, then TV power.
   const divider = phone ? null : <StripDivider isDarkMode={isDarkMode} />;
-  const buttons = (
+  // Each minus/plus pair is a mirrored pill: rounded outer ends, a thin gap down the middle.
+  const volume = (
     <>
-      {/* Each minus/plus pair is a mirrored pill: rounded outer ends, a thin gap down the middle. */}
       <ButtonPair>
         <HoldButton label="Volume down" side="left" onStep={() => stepVolume("down")} isDarkMode={isDarkMode}>
           <FaVolumeDown />
@@ -50,22 +48,47 @@ export default function DeviceControls({ isDarkMode, phone = false }: { isDarkMo
       <ActionButton label="Mute" action={() => devicePost("volume/mute")} isDarkMode={isDarkMode}>
         <FaVolumeMute />
       </ActionButton>
+    </>
+  );
+  const brightness = (
+    <ButtonPair>
+      <HoldButton label="Brightness down" side="left" onStep={() => stepBrightness("down")} isDarkMode={isDarkMode}>
+        <MdBrightnessLow />
+      </HoldButton>
+      <HoldButton label="Brightness up" side="right" onStep={() => stepBrightness("up")} isDarkMode={isDarkMode}>
+        <MdBrightnessHigh />
+      </HoldButton>
+    </ButtonPair>
+  );
+  const tvOn = (
+    <ActionButton label="TV on (HDMI 3)" action={() => devicePost("tv/on")} isDarkMode={isDarkMode}>
+      <FaTv />
+    </ActionButton>
+  );
+  const tvOff = (
+    <ActionButton label="TV off" action={() => devicePost("tv/off")} isDarkMode={isDarkMode}>
+      <FaPowerOff />
+    </ActionButton>
+  );
+
+  // Kiosk strip: volume first (it sits beside the App Settings strip's radio
+  // volume), then brightness, then TV power.
+  // Phone: power off, TV on (HDMI 3), brightness, then volume.
+  const buttons = phone ? (
+    <>
+      {tvOff}
+      {tvOn}
+      {brightness}
+      {volume}
+    </>
+  ) : (
+    <>
+      {volume}
       {divider}
-      <ButtonPair>
-        <HoldButton label="Brightness down" side="left" onStep={() => stepBrightness("down")} isDarkMode={isDarkMode}>
-          <MdBrightnessLow />
-        </HoldButton>
-        <HoldButton label="Brightness up" side="right" onStep={() => stepBrightness("up")} isDarkMode={isDarkMode}>
-          <MdBrightnessHigh />
-        </HoldButton>
-      </ButtonPair>
+      {brightness}
       {divider}
-      <ActionButton label="TV on (HDMI 3)" action={() => devicePost("tv/on")} isDarkMode={isDarkMode}>
-        <FaTv />
-      </ActionButton>
-      <ActionButton label="TV off" action={() => devicePost("tv/off")} isDarkMode={isDarkMode}>
-        <FaPowerOff />
-      </ActionButton>
+      {tvOn}
+      {tvOff}
     </>
   );
 
