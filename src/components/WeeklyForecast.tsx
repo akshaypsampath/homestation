@@ -105,7 +105,9 @@ function colorFor(t: number): string {
   return STOPS[STOPS.length - 1][1];
 }
 
-export default function WeeklyForecast({ isDarkMode }: { isDarkMode: boolean }) {
+export default function WeeklyForecast({ isDarkMode, isPhone = false }: { isDarkMode: boolean; isPhone?: boolean }) {
+  // Kiosk sizes follow the screen height; the phone layout scrolls, so fixed px there.
+  const fs = isPhone ? { pad: "14px", head: "12px", headPb: "6px", row: "19px" } : { pad: "1.6vh", head: "1.6vh", headPb: "0.8vh", row: "2.5vh" };
   const [days, setDays] = useState<Day[]>([]);
   const [current, setCurrent] = useState<number | null>(null);
   const [error, setError] = useState(false);
@@ -148,8 +150,8 @@ export default function WeeklyForecast({ isDarkMode }: { isDarkMode: boolean }) 
   const pct = (t: number) => `${((t - weekLow) / span) * 100}%`;
 
   return (
-    <VStack w="100%" h="100%" spacing={0} align="stretch" px="1.4vw" py="1.6vh">
-      <HStack spacing="0.5em" color={muted} fontSize="1.6vh" fontWeight="semibold" letterSpacing="0.04em" pb="0.8vh" borderBottom="1px solid" borderColor={divider}>
+    <VStack w="100%" h="100%" spacing={0} align="stretch" px={isPhone ? "14px" : "1.4vw"} py={fs.pad}>
+      <HStack spacing="0.5em" color={muted} fontSize={fs.head} fontWeight="semibold" letterSpacing="0.04em" pb={fs.headPb} borderBottom="1px solid" borderColor={divider}>
         <FaRegCalendarAlt />
         <Text>{days.length}-DAY FORECAST</Text>
       </HStack>
@@ -161,7 +163,7 @@ export default function WeeklyForecast({ isDarkMode }: { isDarkMode: boolean }) 
             flex={1}
             align="center"
             gap="0.8vw"
-            fontSize="2.5vh"
+            fontSize={fs.row}
             fontWeight="semibold"
             borderBottom={i < days.length - 1 ? "1px solid" : undefined}
             borderColor={divider}

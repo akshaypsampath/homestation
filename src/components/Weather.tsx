@@ -100,7 +100,7 @@ const getForecast = async(location: string) => {
   }
 }
 
-export default function Weather( {isPortrait, mode = 'now', isDarkMode = false}: {isPortrait: boolean; mode?: ViewMode; isDarkMode?: boolean} ) {
+export default function Weather( {isPortrait, isPhone = false, mode = 'now', isDarkMode = false}: {isPortrait: boolean; isPhone?: boolean; mode?: ViewMode; isDarkMode?: boolean} ) {
   const [forecast, setForecast] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -147,7 +147,9 @@ export default function Weather( {isPortrait, mode = 'now', isDarkMode = false}:
   const PRECIP_COLOR = "white";
   const WIND_COLOR = "yellow.200";
   // Landscape sizes are in vh so the row scales with the 15vh weather strip; portrait keeps em.
-  const sz = isPortrait
+  const sz = isPhone
+    ? { time: "12px", icon: "26px", temp: "24px", value: "13px", unit: "9px", drop: "10px", radius: "20px", py: "8px" }
+    : isPortrait
     ? { time: "1.1em", icon: "3em", temp: "2.6em", value: "0.95em", unit: "0.55em", drop: "0.8em", radius: "2.5em", py: "0.8em" }
     : { time: "1.6vh", icon: "4.6vh", temp: "5vh", value: "1.75vh", unit: "1vh", drop: "1.4vh", radius: "2.5vh", py: "1.1vh" };
 
@@ -164,8 +166,8 @@ export default function Weather( {isPortrait, mode = 'now', isDarkMode = false}:
         align="center"
         justify="space-between"
         h="100%"
-        flex={isPortrait ? 1 : undefined}
-        w={isPortrait ? undefined : "12%"}
+        flex={isPhone ? "0 0 94px" : isPortrait ? 1 : undefined}
+        w={isPhone || isPortrait ? undefined : "12%"}
         minW={0}
         py={sz.py}
         px="0.3em"
@@ -205,7 +207,15 @@ export default function Weather( {isPortrait, mode = 'now', isDarkMode = false}:
 
   return (
     <>
-      <Flex gap={1} w="100%" h="100%" justifyContent="space-between" alignItems="stretch">
+      <Flex
+        gap={1}
+        w="100%"
+        h="100%"
+        justifyContent="space-between"
+        alignItems="stretch"
+        overflowX={isPhone ? "auto" : undefined}
+        sx={isPhone ? { scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } } : undefined}
+      >
         {forecastCards}
       </Flex>
     </> 

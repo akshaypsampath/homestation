@@ -30,7 +30,7 @@ const COLORS = [
   { id: "magenta", label: "Magenta", color: "#e01ad0" },
 ];
 
-export default function LightControls({ isDarkMode, bgGradient }: { isDarkMode: boolean; bgGradient: string }) {
+export default function LightControls({ isDarkMode, bgGradient, wrap = false }: { isDarkMode: boolean; bgGradient: string; wrap?: boolean }) {
   const available = useDeviceAvailable();
   // Warmer/cooler and brighter/dimmer read both bulbs, then set them -- a few
   // seconds. While one is still going, skip presses (and held repeats)
@@ -54,7 +54,7 @@ export default function LightControls({ isDarkMode, bgGradient }: { isDarkMode: 
   const divider = <StripDivider isDarkMode={isDarkMode} />;
 
   return (
-    <ControlStrip label={["Bedroom", "Lights"]} isDarkMode={isDarkMode} bgGradient={bgGradient} fill>
+    <ControlStrip label={["Bedroom", "Lights"]} isDarkMode={isDarkMode} bgGradient={bgGradient} fill wrap={wrap}>
       <ActionButton label="Lights off (Alt+`)" action={scene("off")} isDarkMode={isDarkMode}>
         <Text fontSize="0.7em" fontWeight="bold">
           Off
