@@ -5,10 +5,12 @@ import { useEffect, useState } from "react";
 import { FaSync } from "react-icons/fa";
 import LoginButton from "./LoginButton";
 import { listCalendarEvents, listCalendars, isAuthenticated } from "../services/google-auth-service";
+import type { ViewMode } from "./RightNowTomorrowToggle";
 
 
-export default function Calendar({ isPortrait }: { isPortrait: boolean }) {
-  const startDate = DateTime.now().toISODate();
+export default function Calendar({ isPortrait, mode = 'now' }: { isPortrait: boolean; mode?: ViewMode }) {
+  const targetDay = mode === 'tomorrow' ? DateTime.now().plus({ days: 1 }) : DateTime.now();
+  const startDate = targetDay.toISODate();
 
   const [cellHeight, setCellHeight] = useState(35);
 
@@ -32,8 +34,8 @@ export default function Calendar({ isPortrait }: { isPortrait: boolean }) {
         const calendarsData = await listCalendars();
         setCalendars(calendarsData.items || []);
 
-        // Get events from primary calendar - fetch from start of today
-        const today = DateTime.now();
+        // Get events from primary calendar - fetch from start of the target day (today, or tomorrow in "tomorrow" mode)
+        const today = targetDay;
         const startOfDay = today.startOf('day').toISO();
         const eventsData = await listCalendarEvents('primary', 50, startOfDay || undefined);
         const rawEvents = eventsData.items || [];
@@ -155,7 +157,7 @@ export default function Calendar({ isPortrait }: { isPortrait: boolean }) {
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('googleAuthChange', handleAuthChange);
     };
-  }, []);
+  }, [mode]);
 
   console.log('Events:', events);
   console.log('Calendars:', calendars);

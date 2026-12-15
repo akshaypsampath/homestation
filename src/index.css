@@ -31,11 +31,14 @@ html, body, #root {
 }
 
 body {
+  /* No flex/place-items/min-height here: those (leftover from the Vite
+     template) vertically-center #root, so any time app content runs even
+     slightly taller than 100vh it gets pushed down off the top edge,
+     exposing a strip of body's own background above it -- which Chakra
+     forces to white/light regardless of this app's own dark mode. #root
+     already fills the viewport exactly (see html/body/#root rules above),
+     so it doesn't need body to center it. */
   margin: 0;
-  display: flex;
-  place-items: center;
-  min-width: 320px;
-  min-height: 100vh;
 }
 
 h1 {
@@ -54,9 +57,7 @@ button {
   cursor: pointer;
   transition: border-color 0.25s;
 }
-button:hover {
-  border-color: #646cff;
-}
+/* (Vite template's blue button:hover border removed -- the dashboard's buttons set their own hover.) */
 button:focus,
 button:focus-visible {
   outline: 4px auto -webkit-focus-ring-color;

@@ -5,9 +5,99 @@
 const API_BASE_URL = 'https://www.googleapis.com'
 
 /**
- * Get the stored access token
+ * Server-side token (hub-api)
+ *
+ * When the dashboard is served by hub-api, it gets a fresh access token from
+ * /auth/token (server/routes/google-auth.js): no popup, no sign-in click, and
+ * it survives overnight because hub-api holds a refresh token. Anywhere else
+ * (GitHub Pages, vite dev) that request isn't JSON, the state becomes
+ * 'unavailable', and everything falls back to the browser popup flow below.
+ */
+export type ServerAuthState =
+  | 'unknown' // haven't heard back yet
+  | 'ok' // have a server-issued token
+  | 'needs-auth' // hub-api is there but has no Google authorization yet (/auth/start)
+  | 'unavailable' // no hub-api auth here; use the popup flow
+
+const SERVER_REFRESH_MARGIN_MS = 5 * 60 * 1000
+const SERVER_RETRY_MS = 60 * 1000
+const FORCED_REFRESH_MIN_GAP_MS = 30 * 1000
+
+let serverState: ServerAuthState = 'unknown'
+let serverToken: { value: string; expiresAt: number } | null = null
+let serverTimer: ReturnType<typeof setTimeout> | undefined
+let serverInflight: Promise<void> | null = null
+let lastForcedRefresh = 0
+
+export function getServerAuthState(): ServerAuthState {
+  return serverState
+}
+
+function serverTokenValid(): boolean {
+  return serverToken !== null && serverToken.expiresAt > Date.now()
+}
+
+function scheduleServerRefresh(delayMs: number, force = false) {
+  clearTimeout(serverTimer)
+  serverTimer = setTimeout(() => {
+    void refreshServerToken(force)
+  }, Math.max(delayMs, 1000))
+}
+
+/**
+ * Ask hub-api for a current access token. Safe to call any time; concurrent
+ * calls share one request. Reschedules itself shortly before the token expires.
+ */
+export function refreshServerToken(force = false): Promise<void> {
+  if (serverInflight) return serverInflight
+
+  serverInflight = (async () => {
+    const hadToken = serverTokenValid()
+    const prevState = serverState
+    try {
+      const res = await fetch(force ? '/auth/token?force=1' : '/auth/token', { cache: 'no-store' })
+      const isJson = (res.headers.get('content-type') || '').includes('application/json')
+      const body = isJson ? await res.json().catch(() => null) : null
+
+      if (res.ok && body && typeof body.access_token === 'string') {
+        serverToken = { value: body.access_token, expiresAt: Date.now() + body.expires_in * 1000 }
+        serverState = 'ok'
+        scheduleServerRefresh(body.expires_in * 1000 - SERVER_REFRESH_MARGIN_MS)
+      } else if (res.status === 401 && body?.error === 'reauthorize') {
+        serverToken = null
+        serverState = 'needs-auth'
+        scheduleServerRefresh(SERVER_RETRY_MS) // picks it up after /auth/start is completed
+      } else {
+        serverToken = null
+        serverState = 'unavailable'
+        // A non-JSON answer (GitHub Pages 404, vite dev) means there is no hub-api
+        // here, so stop asking. A 5xx (not configured yet / upstream) may clear.
+        if (res.status >= 500) scheduleServerRefresh(SERVER_RETRY_MS)
+      }
+    } catch {
+      // hub-api not up yet (e.g. kiosk launched first) -- keep trying.
+      serverToken = null
+      serverState = 'unavailable'
+      scheduleServerRefresh(SERVER_RETRY_MS)
+    } finally {
+      serverInflight = null
+    }
+
+    if ((!hadToken && serverTokenValid()) || serverState !== prevState) {
+      // Let panels refetch / LoginButton re-render.
+      window.dispatchEvent(new Event('googleAuthChange'))
+    }
+  })()
+
+  return serverInflight
+}
+
+/**
+ * Get the current access token: hub-api's if we have one, else the one the
+ * popup flow stored.
  */
 function getAccessToken(): string | null {
+  if (serverTokenValid()) return serverToken!.value
   return localStorage.getItem('googleAccessToken')
 }
 
@@ -32,14 +122,33 @@ export function getTokenExpiry(): number {
 }
 
 export function hasStoredToken(): boolean {
-  return getAccessToken() !== null
+  return localStorage.getItem('googleAccessToken') !== null
 }
 
 /**
- * Mark the stored token as expired (e.g. after a 401) without forgetting it,
- * so the silent refresh in LoginButton still knows there was a session to renew.
+ * Called after Google answers 401. For a hub-api token, drop it and ask for a
+ * new one (rate limited so a persistent 401 can't loop; the refresh success
+ * fires googleAuthChange). For the popup flow's token, mark it expired without
+ * forgetting it, so the silent refresh in LoginButton still knows there was a
+ * session to renew.
  */
 function markTokenExpired() {
+  // Gate on the state, not on serverToken: panels fire concurrent requests, so
+  // the first 401 clears serverToken and the rest must not fall through to the
+  // popup flow's storage.
+  if (serverState === 'ok') {
+    serverToken = null
+    const sinceLast = Date.now() - lastForcedRefresh
+    if (sinceLast > FORCED_REFRESH_MIN_GAP_MS) {
+      lastForcedRefresh = Date.now()
+      void refreshServerToken(true)
+    } else {
+      // Too soon to hammer hub-api, but don't sit without a token until the
+      // next scheduled refresh either.
+      scheduleServerRefresh(FORCED_REFRESH_MIN_GAP_MS - sinceLast, true)
+    }
+    return
+  }
   localStorage.setItem('googleTokenExpiry', '0')
   window.dispatchEvent(new Event('googleAuthChange'))
 }
@@ -372,5 +481,6 @@ export async function getDocumentImagesByDay(documentId: string): Promise<Record
  * Check if there is a token that hasn't expired yet
  */
 export function isAuthenticated(): boolean {
-  return getAccessToken() !== null && getTokenExpiry() > Date.now()
+  if (serverTokenValid()) return true
+  return localStorage.getItem('googleAccessToken') !== null && getTokenExpiry() > Date.now()
 }

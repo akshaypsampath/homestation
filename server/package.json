@@ -1,0 +1,14 @@
+{
+  "name": "homestation-hub-api",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Local backend for the homestation dashboard: serves the built frontend and the /api routes (alarms, lights, health). Binds to 127.0.0.1 only.",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2"
+  }
+}

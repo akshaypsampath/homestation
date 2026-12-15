@@ -1,0 +1,70 @@
+{
+  "stations": [
+    {
+      "id": "wnyc",
+      "type": "stream",
+      "name": "WNYC",
+      "url": "https://fm939.wnyc.org/wnycfm"
+    },
+    {
+      "id": "wbgo",
+      "type": "stream",
+      "name": "WBGO",
+      "url": "https://ais-sa8.cdnstream1.com/3629_128.mp3"
+    },
+    {
+      "id": "jazz24",
+      "type": "stream",
+      "name": "Jazz24",
+      "url": "https://knkx-live-a.edge.audiocdn.com/6285_128k"
+    },
+    {
+      "id": "yt-JheodnXy4vU",
+      "type": "youtube",
+      "name": "Vampire Weekend - Live at Somerset 2019 (Full Set)",
+      "videoId": "JheodnXy4vU",
+      "url": "https://www.youtube.com/watch?v=JheodnXy4vU",
+      "position": 0
+    },
+    {
+      "id": "yt-9JBPIWKQtBg",
+      "type": "youtube",
+      "name": "Vampire Weekend @ Lollapalooza Chile 2014 (Completo)",
+      "videoId": "9JBPIWKQtBg",
+      "url": "https://www.youtube.com/watch?v=9JBPIWKQtBg",
+      "position": 0
+    },
+    {
+      "id": "yt-EiKbH0XtI_I",
+      "type": "youtube",
+      "name": "Tame Impala - Full Performance - The Slow Rush Tour 2022 Live @ Barclays Center [+Two Bonus Tracks]",
+      "videoId": "EiKbH0XtI_I",
+      "url": "https://www.youtube.com/watch?v=EiKbH0XtI_I",
+      "position": 0
+    },
+    {
+      "id": "yt-vUUTO9NOy4I",
+      "type": "youtube",
+      "name": "Frank Ocean Live Panorama",
+      "videoId": "vUUTO9NOy4I",
+      "url": "https://www.youtube.com/watch?v=vUUTO9NOy4I",
+      "position": 0
+    },
+    {
+      "id": "yt-VAXuZM8iLL4",
+      "type": "youtube",
+      "name": "BREAKFAST ||  Morning Vinyl House Mix con Loïc B2B Pato Mallet",
+      "videoId": "VAXuZM8iLL4",
+      "url": "https://www.youtube.com/watch?v=VAXuZM8iLL4",
+      "position": 0
+    },
+    {
+      "id": "yt-IS6yiMGlYkE",
+      "type": "youtube",
+      "name": "YouTube video",
+      "videoId": "IS6yiMGlYkE",
+      "url": "https://www.youtube.com/watch?v=IS6yiMGlYkE",
+      "position": 0
+    }
+  ]
+}

@@ -1,5 +1,10 @@
 # Plan: server-side Google auth (unattended login)
 
+> **Status:** implemented in hub-api (`server/routes/google-auth.js`), running on
+> localhost rather than a Cloudflare Worker -- see `server/README.md` "Google auth"
+> for setup. The sections below are the original plan; where they differ, the
+> README wins (no kiosk key: `/auth/token` is same-origin/localhost-only instead).
+
 ## Problem
 The app uses the Google Identity Services token flow in the browser. Access tokens last about an hour and
 there is no refresh token. `LoginButton.tsx` renews silently with `prompt: 'none'`, but that opens a popup

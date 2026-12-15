@@ -2,7 +2,11 @@ import { Box, Text, VStack } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { findDocumentByName, getDocumentContent, isAuthenticated } from "../services/google-auth-service";
 
-export default function TodoList({ isPortrait }: { isPortrait: boolean }) {
+const CREAM = '#f3ead9';
+
+export default function TodoList({ isPortrait, isDarkMode = false }: { isPortrait: boolean; isDarkMode?: boolean }) {
+  const primaryTextColor = isDarkMode ? CREAM : 'black';
+  const mutedTextColor = isDarkMode ? 'whiteAlpha.700' : 'gray.400';
   const [todoLines, setTodoLines] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +62,7 @@ export default function TodoList({ isPortrait }: { isPortrait: boolean }) {
   if (loading) {
     return (
       <Box w="100%" h="100%" display="flex" alignItems="center" justifyContent="center">
-        <Text color="black">Loading...</Text>
+        <Text color={primaryTextColor}>Loading...</Text>
       </Box>
     );
   }
@@ -74,7 +78,7 @@ export default function TodoList({ isPortrait }: { isPortrait: boolean }) {
   if (!isAuthenticated()) {
     return (
       <Box w="100%" h="100%" display="flex" alignItems="center" justifyContent="center" p={4}>
-        <Text fontSize="0.9em" color="gray.400">Please sign in to view TODO list</Text>
+        <Text fontSize="0.9em" color={mutedTextColor}>Please sign in to view TODO list</Text>
       </Box>
     );
   }
@@ -82,7 +86,7 @@ export default function TodoList({ isPortrait }: { isPortrait: boolean }) {
   if (todoLines.length === 0) {
     return (
       <Box w="100%" h="100%" display="flex" alignItems="center" justifyContent="center" p={4}>
-        <Text fontSize="0.9em" color="gray.400">No items found</Text>
+        <Text fontSize="0.9em" color={mutedTextColor}>No items found</Text>
       </Box>
     );
   }
@@ -100,7 +104,7 @@ export default function TodoList({ isPortrait }: { isPortrait: boolean }) {
               key={index}
               fontSize={isPortrait ? "1.1em" : "1.1em"}
               fontWeight="600"
-              color="black"
+              color={primaryTextColor}
               lineHeight="1.4"
               textAlign="left"
             >

@@ -1,12 +1,20 @@
-import { Card, CardBody, Image, Spacer, Heading, Flex, Text, VStack, HStack } from "@chakra-ui/react"
+import { Flex, Text, HStack } from "@chakra-ui/react"
 import { useState, useEffect } from "react"
 import { DateTime } from "luxon"
+import type { ViewMode } from "./RightNowTomorrowToggle"
+import { PrecipDrop, WeatherIcon } from "./WeatherIcon"
 
 const baseUrl = 'https://api.weather.gov';
 const userAgent = 'perfecttimeto.com/touchsomegrass, contact@perfecttimeto.com';
 
-// Flip to true to show the NWS forecast icons on each card again
-const SHOW_ICONS = false;
+// Cells are spaced 2 hours apart (the NWS API only returns hourly data, so
+// we sample every other period). "now" mode starts from the current hour;
+// "tomorrow" mode starts at 7am tomorrow.
+const CELL_COUNT = 9;
+const HOUR_STEP = 2;
+const TOMORROW_START_HOUR = 7;
+
+// Condition icons are drawn by WeatherIcon (multicolor SVG); they replaced emoji, which rendered small and flat on the kiosk.
 
 
  const getGridPoint = async ({latitude, longitude}: any) => {
@@ -92,7 +100,7 @@ const getForecast = async(location: string) => {
   }
 }
 
-export default function Weather( {isPortrait}: {isPortrait: boolean} ) {
+export default function Weather( {isPortrait, mode = 'now', isDarkMode = false}: {isPortrait: boolean; mode?: ViewMode; isDarkMode?: boolean} ) {
   const [forecast, setForecast] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -101,18 +109,21 @@ export default function Weather( {isPortrait}: {isPortrait: boolean} ) {
       try {
         const data = await getForecast('40.6956073,-73.9157087');
         const periods = data.data.properties?.periods || [];
-        
-        // Get current time
-        const now = DateTime.now();
-        
-        // Filter periods to start from current hour onwards
+
+        // Anchor: current time in "now" mode, 7am tomorrow in "tomorrow" mode.
+        const anchor = mode === 'tomorrow'
+          ? DateTime.now().plus({ days: 1 }).set({ hour: TOMORROW_START_HOUR, minute: 0, second: 0, millisecond: 0 })
+          : DateTime.now();
+
+        // Filter to periods at/after the anchor, then sample every HOUR_STEP-th
+        // one (periods are hourly) to get 2-hour-spaced cells starting at the anchor.
         const futurePeriods = periods.filter((period: any) => {
           const periodTime = DateTime.fromISO(period.startTime);
-          return periodTime >= now;
+          return periodTime >= anchor;
         });
-        
-        // Take the first 8 periods
-        setForecast(futurePeriods.slice(0, 8));
+        const sampled = futurePeriods.filter((_: any, i: number) => i % HOUR_STEP === 0);
+
+        setForecast(sampled.slice(0, CELL_COUNT));
       } catch (error) {
         console.error('Error fetching weather:', error);
       } finally {
@@ -121,50 +132,70 @@ export default function Weather( {isPortrait}: {isPortrait: boolean} ) {
     };
 
     fetchWeather();
-  }, []);
+  }, [mode]);
 
 
   // "linear(to-t, blue.200, white)" : "linear(to-t, gray.400, white)"
+  // Top of the gradient (where the time heading sits) is kept dark enough for
+  // white text in every case -- night mode flips to near-black, and light
+  // mode's night cards were darkened too since gray.600 was borderline.
+  const cardGradient = (isDaytime: boolean) => {
+    if (isDarkMode) return isDaytime ? "linear(to-t, blue.900, gray.900)" : "linear(to-t, gray.900, black)";
+    return isDaytime ? "linear(to-t, blue.100, blue.600)" : "linear(to-t, gray.400, gray.700)";
+  };
+  // Rain chance in white (the drop beside it stays blue) and the wind accent, on the bottom row's dark pill.
+  const PRECIP_COLOR = "white";
+  const WIND_COLOR = "yellow.200";
+  // Landscape sizes are in vh so the row scales with the 15vh weather strip; portrait keeps em.
+  const sz = isPortrait
+    ? { time: "1.1em", icon: "3em", temp: "2.6em", value: "0.95em", unit: "0.55em", drop: "0.8em", radius: "2.5em", py: "0.8em" }
+    : { time: "1.6vh", icon: "4.6vh", temp: "5vh", value: "1.75vh", unit: "1vh", drop: "1.4vh", radius: "2.5vh", py: "1.1vh" };
+
+  // Each cell: time, condition icon, temperature, then wind and rain chance
+  // along the bottom with small unit labels.
   const forecastCards = forecast.map((item: any) => {
+    const precipValue = item.probabilityOfPrecipitation?.value ?? 0;
+    const temp = ((item.temperature.value) * 1.8 + 32).toFixed(0);
+    const wind = ((item.windSpeed.value) * 0.621371).toFixed(0);
     return (
-      isPortrait ? (
-        <Card key={item.number} h="100%" borderRadius={"2.5em"} bgGradient={item.isDaytime ? "linear(to-t, blue.50, blue.500)" : "linear(to-t, gray.100, gray.600)"}>
-          <CardBody paddingStart={"0.5em"} paddingEnd={"0.5em"} paddingBottom={"1em"} h="100%" display="flex" flexDirection="column" justifyContent="space-between">
-            <Heading fontSize="1.5em" color="white" w="100%" >{DateTime.fromISO(item.startTime).toLocaleString(DateTime.TIME_SIMPLE)}</Heading>
-            {SHOW_ICONS && <Image src={item.icon} alt={item.name} width="4.5em" height="4.5em" p={1} alignSelf="center" justifySelf="center"/>}
-            <VStack spacing={0}>
-              <Text fontSize="1.7em" p={0} marginTop={"0em"} marginBottom={"0"}>{((item.temperature.value)*1.8+32).toFixed(0)}°{item.temperature.unit}</Text>
-              <HStack alignItems="baseline" justifyContent="space-around" gap={0}>
-                <Text fontSize="1.4em" >{item.probabilityOfPrecipitation.value}</Text>
-                <Text fontSize="0.8em" >%</Text>
-                <Text fontSize="1.5em" >☔️</Text>
-              </HStack>
-            </VStack>
-            <Text fontSize="0.5em">{item.shortForecast}</Text>
-            <Text fontSize="0.5em">{((item.windSpeed.value)*0.621371).toFixed(0)} mph</Text>
-          </CardBody>
-        </Card>
-      ) : (
-        <Card w="12%" key={item.number} h="100%" borderRadius={"4vh"} alignItems="center" justifyContent="center" bgGradient={item.isDaytime ? "linear(to-t, blue.50, blue.500)" : "linear(to-t, gray.100, gray.600)"}>
-          <CardBody paddingTop={"2vh"} paddingBottom={"1vh"} h="100%" display="flex" flexDirection="column" justifyContent="space-between">
-            <Heading fontSize="1.2em" color="white" w="100%" >{DateTime.fromISO(item.startTime).toLocaleString(DateTime.TIME_SIMPLE)}</Heading>
-            <Flex>
-              {SHOW_ICONS && <Image src={item.icon} alt={item.name} width="5em" height="3em" p={0} alignSelf="center" justifySelf="center"/>}
-              {SHOW_ICONS && <Spacer width="2vh" />}
-              <VStack width="100%" spacing={0}>
-                <Text fontSize="3.6vh" >{((item.temperature.value)*1.8+32).toFixed(0)}°{item.temperature.unit}</Text>
-                <HStack alignItems="baseline" justifyContent="space-around" gap={0}>
-                  <Text fontSize="3vh" >{item.probabilityOfPrecipitation.value}</Text>
-                  <Text fontSize="1.4vh" >%</Text>
-                  <Text fontSize="3vh" >☔️</Text>
-                </HStack>
-              </VStack>
-            </Flex>
-            <Text fontSize="2vh">{item.shortForecast}</Text>
-            <Text fontSize="1.8vh">{((item.windSpeed.value)*0.621371).toFixed(0)} mph</Text>
-          </CardBody>
-        </Card>
-      )
+      <Flex
+        key={item.number}
+        direction="column"
+        align="center"
+        justify="space-between"
+        h="100%"
+        flex={isPortrait ? 1 : undefined}
+        w={isPortrait ? undefined : "12%"}
+        minW={0}
+        py={sz.py}
+        px="0.3em"
+        borderRadius={sz.radius}
+        overflow="hidden"
+        bgGradient={cardGradient(item.isDaytime)}
+        color="white"
+        textShadow="0 1px 2px rgba(0,0,0,0.35)"
+      >
+        <Text fontSize={sz.time} fontWeight="semibold" lineHeight={1} whiteSpace="nowrap" opacity={0.92}>
+          {DateTime.fromISO(item.startTime).toLocaleString(DateTime.TIME_SIMPLE)}
+        </Text>
+        {/* Icon and temperature side by side, so the temperature can be bigger. */}
+        <HStack spacing="0.25em" align="center" justify="center">
+          <WeatherIcon forecast={item.shortForecast} isDaytime={item.isDaytime} size={sz.icon} />
+          <Text fontSize={sz.temp} fontWeight="bold" lineHeight={1}>{temp}°</Text>
+        </HStack>
+        {/* Dark pill so the accents stay readable on the pale bottom of the daytime gradients. */}
+        <HStack w="92%" justify="space-evenly" spacing={0} lineHeight={1} fontWeight="semibold" bg="blackAlpha.500" borderRadius="full" py="0.3em">
+          <Text fontSize={sz.value} color={WIND_COLOR} whiteSpace="nowrap">
+            {wind}<Text as="span" fontSize={sz.unit} ml="0.15em">mph</Text>
+          </Text>
+          <HStack spacing="0.1em" color={PRECIP_COLOR} align="center">
+            <PrecipDrop size={sz.drop} />
+            <Text fontSize={sz.value} whiteSpace="nowrap">
+              {precipValue}<Text as="span" fontSize={sz.unit}>%</Text>
+            </Text>
+          </HStack>
+        </HStack>
+      </Flex>
     )
   })
 

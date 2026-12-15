@@ -2,7 +2,15 @@ import { useGoogleLogin } from '@react-oauth/google'
 import { Button, Icon } from '@chakra-ui/react'
 import { useEffect, useRef, useState } from 'react'
 import { FaSignOutAlt, FaSignInAlt } from 'react-icons/fa'
-import { clearToken, getTokenExpiry, hasStoredToken, isAuthenticated, saveToken } from '../services/google-auth-service'
+import {
+  clearToken,
+  getServerAuthState,
+  getTokenExpiry,
+  hasStoredToken,
+  isAuthenticated,
+  saveToken,
+} from '../services/google-auth-service'
+import type { ServerAuthState } from '../services/google-auth-service'
 
 // Start renewing this long before the token expires
 const REFRESH_WINDOW_MS = 10 * 60 * 1000
@@ -11,6 +19,9 @@ const MIN_RETRY_MS = 60 * 1000
 
 export default function LoginButton({ showLogout = true }: { showLogout?: boolean }) {
   const [signedIn, setSignedIn] = useState(isAuthenticated())
+  // 'ok' / 'needs-auth' mean hub-api owns Google auth (see google-auth-service.ts);
+  // only 'unavailable' (no hub-api, e.g. GitHub Pages) uses the popup flow here.
+  const [serverState, setServerState] = useState<ServerAuthState>(getServerAuthState())
   const lastAttempt = useRef(0)
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 
@@ -48,6 +59,8 @@ export default function LoginButton({ showLogout = true }: { showLogout?: boolea
   // up if it works. If the browser blocks the popup, the next click or touch retries.
   useEffect(() => {
     const refreshIfNeeded = () => {
+      // Never pop a window while hub-api might still answer (or owns auth).
+      if (getServerAuthState() !== 'unavailable') return
       if (!hasStoredToken()) return
       const msLeft = getTokenExpiry() - Date.now()
       if (msLeft > REFRESH_WINDOW_MS) return
@@ -57,7 +70,10 @@ export default function LoginButton({ showLogout = true }: { showLogout?: boolea
       loginRef.current({ prompt: 'none' })
     }
 
-    const syncState = () => setSignedIn(isAuthenticated())
+    const syncState = () => {
+      setSignedIn(isAuthenticated())
+      setServerState(getServerAuthState())
+    }
 
     refreshIfNeeded()
     const interval = setInterval(() => {
@@ -84,6 +100,28 @@ export default function LoginButton({ showLogout = true }: { showLogout?: boolea
     setSignedIn(false)
     // Dispatch custom event to notify other components
     window.dispatchEvent(new Event('googleAuthChange'))
+  }
+
+  // hub-api is handing out tokens: nothing to click, nothing to sign out of.
+  if (serverState === 'ok') return null
+
+  // hub-api is running but Google isn't authorized yet. One-time step; it can
+  // also be done from any browser on this PC at http://localhost:5174/auth/start.
+  if (serverState === 'needs-auth') {
+    return (
+      <Button
+        onClick={() => window.location.assign('/auth/start')}
+        title="Authorize Google (one-time)"
+        size="xs"
+        colorScheme="orange"
+        w="24px"
+        h="24px"
+        minW="24px"
+        p={0}
+      >
+        <Icon as={FaSignInAlt} />
+      </Button>
+    )
   }
 
   if (signedIn && showLogout) {

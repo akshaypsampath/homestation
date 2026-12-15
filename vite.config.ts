@@ -5,7 +5,11 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   server: {
-    port: 5174,
+    // 5174 is reserved for hub-api serving the production build (it's the
+    // origin already authorized for Google sign-in — see server/README.md
+    // and plan.md section 3). The dev server uses a different port so both
+    // can run at once.
+    port: 5175,
     watch: {
       usePolling: true,
     },

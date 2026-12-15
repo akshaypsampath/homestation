@@ -5,7 +5,11 @@ import { createRoot } from 'react-dom/client'
 import { GoogleOAuthProvider } from '@react-oauth/google'
 import './index.css'
 import App from './App.tsx'
+import { refreshServerToken } from './services/google-auth-service'
 
+// If hub-api is serving this page it will hand us a Google token (no popup).
+// Elsewhere this resolves quickly to "unavailable" and the popup flow is used.
+void refreshServerToken()
 
 const colors = {
   brand: {
