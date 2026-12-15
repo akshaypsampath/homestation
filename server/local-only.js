@@ -26,20 +26,28 @@ const TAILNET_HOSTNAMES = new Set(
 
 const TAILSCALE = process.env.TAILSCALE_EXE || 'C:\\Program Files\\Tailscale\\tailscale.exe'
 
-if (process.env.HUB_TAILSCALE !== '0') {
+// hub-api starts at logon, possibly before Tailscale is connected, so keep
+// asking every 30s until it reports this PC's name.
+function learnTailscaleName() {
   execFile(TAILSCALE, ['status', '--json'], { windowsHide: true, timeout: 10000 }, (err, stdout) => {
-    if (err) return console.log('[hub-api] Tailscale not available; dashboard controls are localhost-only')
-    try {
-      const name = JSON.parse(stdout)?.Self?.DNSName?.replace(/\.$/, '').toLowerCase()
-      if (name) {
-        TAILNET_HOSTNAMES.add(name)
-        console.log(`[hub-api] also accepting dashboard requests for ${name} (tailnet only)`)
+    let name = ''
+    if (!err) {
+      try {
+        name = JSON.parse(stdout)?.Self?.DNSName?.replace(/\.$/, '').toLowerCase() || ''
+      } catch {
+        // Unreadable status: try again later.
       }
-    } catch {
-      // Unreadable status: stay localhost-only.
+    }
+    if (name) {
+      TAILNET_HOSTNAMES.add(name)
+      console.log(`[hub-api] also accepting dashboard requests for ${name} (tailnet only)`)
+    } else {
+      setTimeout(learnTailscaleName, 30000).unref()
     }
   })
 }
+
+if (process.env.HUB_TAILSCALE !== '0') learnTailscaleName()
 
 function hostnameOf(hostHeader) {
   try {
