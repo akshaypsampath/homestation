@@ -107,7 +107,7 @@ function colorFor(t: number): string {
 
 export default function WeeklyForecast({ isDarkMode, isPhone = false }: { isDarkMode: boolean; isPhone?: boolean }) {
   // Kiosk sizes follow the screen height; the phone layout scrolls, so fixed px there.
-  const fs = isPhone ? { pad: "14px", head: "12px", headPb: "6px", row: "19px" } : { pad: "1.6vh", head: "1.6vh", headPb: "0.8vh", row: "2.5vh" };
+  const fs = isPhone ? { pad: "9px", head: "11px", headPb: "6px", row: "19px" } : { pad: "1.6vh", head: "1.6vh", headPb: "0.8vh", row: "2.5vh" };
   const [days, setDays] = useState<Day[]>([]);
   const [current, setCurrent] = useState<number | null>(null);
   const [error, setError] = useState(false);

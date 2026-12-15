@@ -36,17 +36,26 @@ function Card({
   h?: string;
 }) {
   return (
-    <Box bg={dark ? "#1a1d24" : "white"} borderRadius="20px" boxShadow={dark ? "none" : "0 1px 3px rgba(0,0,0,0.06)"} overflow="hidden" h={h}>
+    <Box
+      bg={dark ? "#1a1d24" : "white"}
+      borderRadius="20px"
+      boxShadow={dark ? "none" : "0 1px 3px rgba(0,0,0,0.06)"}
+      overflow="hidden"
+      h={h}
+      display="flex"
+      flexDirection="column"
+    >
       {title && (
         <HStack
           spacing="6px"
           color={dark ? "whiteAlpha.600" : "gray.500"}
-          fontSize="12px"
+          fontSize="11px"
           fontWeight="semibold"
-          letterSpacing="0.04em"
+          letterSpacing="0.05em"
+          lineHeight={1}
           mx="14px"
-          pt="12px"
-          pb="8px"
+          pt="9px"
+          pb="6px"
           borderBottom="1px solid"
           borderColor={dark ? "whiteAlpha.200" : "blackAlpha.100"}
         >
@@ -54,7 +63,9 @@ function Card({
           <Text textTransform="uppercase">{title}</Text>
         </HStack>
       )}
-      <Box p={p}>{children}</Box>
+      <Box p={p} pt={title && p !== "0" ? "8px" : undefined} flex={1} minH={0}>
+        {children}
+      </Box>
     </Box>
   );
 }
@@ -98,10 +109,6 @@ export default function PhoneLayout({
       </Flex>
 
       <VStack spacing="12px" align="stretch">
-        <Card dark={isDarkMode}>
-          <NowPlayingCard isDarkMode={isDarkMode} />
-        </Card>
-
         {hasDeviceControls && (
           <Card dark={isDarkMode} title="Bedroom lights" icon={<FaRegLightbulb />}>
             <LightControls isDarkMode={isDarkMode} phone />
@@ -113,6 +120,15 @@ export default function PhoneLayout({
           </Card>
         )}
 
+        <Card dark={isDarkMode}>
+          <NowPlayingCard isDarkMode={isDarkMode} />
+        </Card>
+
+        <Card dark={isDarkMode} title="Stations" icon={<FaMusic />} p="4px">
+          <RadioPanel isDarkMode={isDarkMode} phone />
+        </Card>
+
+
         <Card dark={isDarkMode} title="Hourly" icon={<FaClock />} p="10px">
           <Box h="112px">
             <Weather isPortrait={true} isPhone mode={mode} isDarkMode={isDarkMode} />
@@ -123,12 +139,8 @@ export default function PhoneLayout({
           <WeeklyForecast isDarkMode={isDarkMode} isPhone />
         </Card>
 
-        <Card dark={isDarkMode} title="Stations" icon={<FaMusic />} p="4px">
-          <RadioPanel isDarkMode={isDarkMode} phone />
-        </Card>
-
         <Card dark={isDarkMode} title="Open mics" icon={<FaMicrophone />} p="0" h="420px">
-          <Box h="calc(420px - 37px)">
+          <Box h="100%">
             <OpenMicsToday isPortrait={true} mode={mode} isDarkMode={isDarkMode} />
           </Box>
         </Card>
