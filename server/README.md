@@ -177,6 +177,33 @@ defaults to `192.168.1.4:8060` (`TV_HOST`). Brightness runs
 and the Alt+[ / Alt+] hotkeys step from the same value instead of drifting
 apart. A dim level set from the dashboard stays until something raises it.
 
+## Remote access over Tailscale
+
+The full dashboard, buttons included, is reachable from your own devices on
+your tailnet, and from nowhere else:
+
+```
+tailscale serve --bg --https=8443 http://127.0.0.1:5174
+```
+
+Then open `https://<this-pc>.<tailnet>.ts.net:8443/homestation/` on a phone or
+laptop signed in to the same Tailscale account. The port-80 serve rule that
+already exists for 127.0.0.1:8765 is a separate app; leave it alone.
+
+- hub-api still listens only on 127.0.0.1. `tailscale serve` forwards to it,
+  and Tailscale only lets tailnet devices in. Nothing is port-forwarded.
+- `server/local-only.js` reads this PC's Tailscale name at startup and accepts
+  it as a Host for `/device` and `/auth`. `/window` (minimize/close the kiosk)
+  stays localhost-only, so those buttons hide off the kiosk.
+- HTTPS is required, not optional. Browsers send `Sec-Fetch-Site` (which the
+  POST routes check) only over HTTPS, and Google sign-in needs an HTTPS
+  origin. Turn on HTTPS certificates for the tailnet in the Tailscale admin
+  console the first time.
+- Any device on the tailnet can use these routes, so this is only as private
+  as the tailnet: don't share this machine with other Tailscale users.
+- `HUB_ALLOWED_HOSTS` (comma-separated) adds more hostnames; `HUB_TAILSCALE=0`
+  turns the automatic Tailscale name off.
+
 ## Not done yet (see plan.md for the order)
 
 - Alarms: wrap `Register-ScheduledTask` / `Unregister-ScheduledTask`, plus a

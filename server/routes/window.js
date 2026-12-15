@@ -13,10 +13,10 @@ import { Router } from 'express'
 import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-import { localHostOnly } from '../local-only.js'
+import { thisMachineOnly } from '../local-only.js'
 
 const router = Router()
-router.use(localHostOnly)
+router.use(thisMachineOnly)
 
 const ACTIONS = new Set(['minimize', 'close'])
 // Overridable so the route can be tested without touching the real kiosk.
