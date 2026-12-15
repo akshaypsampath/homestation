@@ -100,6 +100,8 @@ export default function PhoneLayout({
 
   return (
     <Box h="100%" overflowY="auto" overflowX="hidden" bg={pageBg} px="14px" pt="18px" pb="40px" textAlign="left">
+      {/* On a wide screen (RadioPlayer on a laptop) the column stays phone-width, centred. */}
+      <Box maxW="560px" mx="auto">
       <Flex align="center" justify="space-between" mb="16px" px="4px" minH="52px">
         <Box>
           {isHome && (
@@ -158,6 +160,7 @@ export default function PhoneLayout({
           </>
         )}
       </VStack>
+      </Box>
     </Box>
   );
 }

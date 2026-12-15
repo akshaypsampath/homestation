@@ -39,6 +39,7 @@ function getDefaultMode(): ViewMode {
 // the kiosk, the phone's appearance setting on a phone), and changes with it.
 // The sun/moon button flips it until the device setting next changes.
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
+const ON_THIS_PC = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
 
 function App() {
   const isPortrait = window.innerHeight > window.innerWidth;
@@ -118,7 +119,10 @@ function App() {
     <Box w="100%" h="100%" bg={pageBg} color={pageTextColor} overflow="hidden">
     <WindowControls isDarkMode={isDarkMode} />
     {
-    isPhone ? (
+    // The phone page on phones; also the GitHub Pages copy at any size (it's the
+    // radio-only RadioPlayer site there). Away from this PC, show it while hub-api
+    // is still being checked, so the full dashboard never flashes on GitHub Pages.
+    isPhone || hubStatus === false || (hubStatus === null && !ON_THIS_PC) ? (
       <PhoneLayout
         isDarkMode={isDarkMode}
         mode={mode}
