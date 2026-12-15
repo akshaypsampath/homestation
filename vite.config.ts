@@ -18,7 +18,10 @@ export default defineConfig({
     global: 'globalThis',
   },
   root: '.',
-  base: '/homestation/',
+  // '/homestation/' for hub-api, the kiosk and this repo's GitHub Pages site.
+  // The radioplayer repo's workflow builds this same code with
+  // VITE_BASE=/radioplayer/ for akshaypsampath.github.io/radioplayer.
+  base: process.env.VITE_BASE || '/homestation/',
   build: {
     target: 'es2017', // Target ES2017 - transpiles ES2020+ features like optional chaining for older browsers (Raspberry Pi 4)
   },
