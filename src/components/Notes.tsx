@@ -1,5 +1,5 @@
-import { Box, HStack, Input, Text, VStack } from "@chakra-ui/react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Box, HStack, Text, Textarea, VStack } from "@chakra-ui/react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { FaCheck, FaRegStickyNote } from "react-icons/fa";
 
 /**
@@ -14,6 +14,10 @@ import { FaCheck, FaRegStickyNote } from "react-icons/fa";
  */
 
 type Item = { id: string; text: string; done: boolean; indent: 0 | 1 };
+
+// Height of a note's first line (font 2.1vh x line height 1.35, plus 0.15em padding top and bottom),
+// so each bullet lines up with the first line of wrapped text.
+const FIRST_LINE = "calc(2.1vh * 1.65)";
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -42,8 +46,8 @@ export default function Notes({ isDarkMode }: { isDarkMode: boolean }) {
   const [loaded, setLoaded] = useState(false);
   const [draft, setDraft] = useState("");
   const [draftIndent, setDraftIndent] = useState<0 | 1>(0);
-  const inputs = useRef(new Map<string, HTMLInputElement>());
-  const draftRef = useRef<HTMLInputElement>(null);
+  const inputs = useRef(new Map<string, HTMLTextAreaElement>());
+  const draftRef = useRef<HTMLTextAreaElement>(null);
   const focusNext = useRef<{ id: string | "draft"; atEnd?: boolean } | null>(null);
   const latest = useRef(items);
   latest.current = items;
@@ -80,6 +84,20 @@ export default function Notes({ isDarkMode }: { isDarkMode: boolean }) {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
 
+  // Lines are text boxes that grow to fit their wrapped text.
+  const panelRef = useRef<HTMLDivElement>(null);
+  const fit = () =>
+    panelRef.current?.querySelectorAll("textarea").forEach((el) => {
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight}px`;
+    });
+  useLayoutEffect(fit);
+  useEffect(() => {
+    const ro = new ResizeObserver(() => fit());
+    if (panelRef.current) ro.observe(panelRef.current);
+    return () => ro.disconnect();
+  }, []);
+
   useEffect(() => {
     const f = focusNext.current;
     if (!f) return;
@@ -97,7 +115,7 @@ export default function Notes({ isDarkMode }: { isDarkMode: boolean }) {
   const update = (id: string, patch: Partial<Item>) => change(items.map((it) => (it.id === id ? { ...it, ...patch } : it)));
   const toggle = (id: string) => change(normalize(items.map((it) => (it.id === id ? { ...it, done: !it.done } : it))));
 
-  const onItemKey = (e: KeyboardEvent<HTMLInputElement>, index: number) => {
+  const onItemKey = (e: KeyboardEvent<HTMLTextAreaElement>, index: number) => {
     const it = items[index];
     if (e.key === "Enter") {
       e.preventDefault();
@@ -115,18 +133,18 @@ export default function Notes({ isDarkMode }: { isDarkMode: boolean }) {
       const prev = items[index - 1];
       focusNext.current = prev ? { id: prev.id, atEnd: true } : { id: "draft" };
       change(normalize(items.filter((x) => x.id !== it.id)));
-    } else if (e.key === "ArrowUp" && index > 0) {
+    } else if (e.key === "ArrowUp" && index > 0 && e.currentTarget.selectionEnd === 0) {
       e.preventDefault();
       focusNext.current = { id: items[index - 1].id, atEnd: true };
       setItems([...items]);
-    } else if (e.key === "ArrowDown") {
+    } else if (e.key === "ArrowDown" && e.currentTarget.selectionStart === it.text.length) {
       e.preventDefault();
       focusNext.current = index + 1 < items.length ? { id: items[index + 1].id, atEnd: true } : { id: "draft" };
       setItems([...items]);
     }
   };
 
-  const onDraftKey = (e: KeyboardEvent<HTMLInputElement>) => {
+  const onDraftKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && draft.trim()) {
       e.preventDefault();
       const fresh: Item = { id: newId(), text: draft.trim(), done: false, indent: items.length ? draftIndent : 0 };
@@ -139,7 +157,7 @@ export default function Notes({ isDarkMode }: { isDarkMode: boolean }) {
     } else if (e.key === "Backspace" && draft === "" && draftIndent === 1) {
       e.preventDefault();
       setDraftIndent(0);
-    } else if (e.key === "ArrowUp" && items.length) {
+    } else if (e.key === "ArrowUp" && items.length && e.currentTarget.selectionEnd === 0) {
       e.preventDefault();
       focusNext.current = { id: items[items.length - 1].id, atEnd: true };
       setItems([...items]);
@@ -166,27 +184,32 @@ export default function Notes({ isDarkMode }: { isDarkMode: boolean }) {
     variant: "unstyled",
     size: "sm",
     fontSize: "2.1vh",
-    h: "auto",
+    lineHeight: 1.35,
+    rows: 1,
+    resize: "none",
+    overflow: "hidden",
+    minH: 0,
     py: "0.15em",
+    px: 0,
     minW: 0,
     flex: 1,
   } as const;
 
   return (
-    <VStack w="100%" h="100%" spacing={0} align="stretch" px="1.4vw" py="1.6vh" textAlign="left">
+    <VStack ref={panelRef} w="100%" h="100%" spacing={0} align="stretch" px="1.4vw" py="1.6vh" textAlign="left">
       <HStack spacing="0.5em" color={muted} fontSize="1.6vh" fontWeight="semibold" letterSpacing="0.04em" pb="0.8vh" borderBottom="1px solid" borderColor={divider}>
         <FaRegStickyNote />
         <Text>NOTES</Text>
       </HStack>
       <Box flex={1} minH={0} overflowY="auto" pt="0.8vh" sx={{ scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
         {rows.map(({ it, index, gray }) => (
-          <HStack key={it.id} spacing="0.5em" pl={it.indent ? "1.3em" : 0} align="center">
+          <HStack key={it.id} spacing="0.5em" pl={it.indent ? "1.3em" : 0} align="flex-start">
             <Box
               as="button"
               type="button"
               onClick={() => toggle(it.id)}
               w="1.1em"
-              h="1.1em"
+              h={FIRST_LINE}
               flexShrink={0}
               display="flex"
               alignItems="center"
@@ -197,9 +220,9 @@ export default function Notes({ isDarkMode }: { isDarkMode: boolean }) {
             >
               {bullet(it, gray)}
             </Box>
-            <Input
+            <Textarea
               {...lineInput}
-              ref={(el: HTMLInputElement | null) => {
+              ref={(el: HTMLTextAreaElement | null) => {
                 if (el) inputs.current.set(it.id, el);
                 else inputs.current.delete(it.id);
               }}
@@ -215,11 +238,11 @@ export default function Notes({ isDarkMode }: { isDarkMode: boolean }) {
           </HStack>
         ))}
         {/* The always-there line for adding a new item. */}
-        <HStack spacing="0.5em" pl={draftIndent ? "1.3em" : 0} align="center" opacity={draft ? 1 : 0.7}>
-          <Box w="1.1em" h="1.1em" flexShrink={0} display="flex" alignItems="center" justifyContent="center">
+        <HStack spacing="0.5em" pl={draftIndent ? "1.3em" : 0} align="flex-start" opacity={draft ? 1 : 0.7}>
+          <Box w="1.1em" h={FIRST_LINE} flexShrink={0} display="flex" alignItems="center" justifyContent="center">
             {bullet({ indent: draftIndent, done: false }, true)}
           </Box>
-          <Input
+          <Textarea
             {...lineInput}
             ref={draftRef}
             value={draft}
