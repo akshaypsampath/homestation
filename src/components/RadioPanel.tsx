@@ -172,7 +172,15 @@ export default function RadioPanel({ isDarkMode, phone = false, listenOnly = fal
         p="5px"
         sx={{ scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}
       >
-        <Box display="grid" gridTemplateColumns="repeat(auto-fill, minmax(5.2em, 1fr))" gridAutoRows="3.4em" gap="0.5em">
+        <Box
+          display="grid"
+          // Kiosk: tiles keep a fixed width (what they measured when this panel was
+          // twice as wide), centred; the phone's tiles still stretch to fill.
+          gridTemplateColumns={phone ? "repeat(auto-fill, minmax(5.2em, 1fr))" : "repeat(auto-fill, 5.235em)"}
+          justifyContent={phone ? undefined : "center"}
+          gridAutoRows="3.4em"
+          gap="0.5em"
+        >
           {stations.map((s, i) => (
             <Tile
               key={s.id}
@@ -249,10 +257,11 @@ export default function RadioPanel({ isDarkMode, phone = false, listenOnly = fal
         )}
       </HStack>
 
-      {/* Paste a YouTube link, press Enter to add it as a station; Spotify and sign-in beside it. */}
+      {/* Paste a YouTube link, press Enter to add it as a station; Spotify and sign-in beside it,
+          wrapping under the link box when the panel is too narrow for one row. */}
       {!listenOnly && (
-      <HStack spacing="0.5em" align="flex-start">
-      <Box flex={1} minW={0}>
+      <HStack spacing={0} gap="0.5em" align="flex-start" flexWrap="wrap">
+      <Box flex={1} minW="12em">
         <Input
           value={url}
           onChange={(e) => setUrl(e.target.value)}

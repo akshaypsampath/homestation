@@ -19,6 +19,7 @@ import RadioPanel from './components/RadioPanel'
 import RadioVolume from './components/RadioVolume'
 import { ControlStrip, StripDivider } from './components/ControlStrip'
 import PhoneLayout from './components/PhoneLayout'
+import Notes from './components/Notes'
 
 // Calendar and TODO list are hidden for now, not deleted: flip these back to
 // true to show them again. While the calendar is hidden its box holds the
@@ -168,10 +169,13 @@ function App() {
           <Center flex={1} minW={0} h="15vh" borderRadius={30} overflow="hidden" bg={weatherBg}><Weather isPortrait={false} mode={mode} isDarkMode={isDarkMode}/></Center>
         </Flex>
         <Flex w="100%" mt={2} gap={4} px={4}>
-          <Box  flex="4 1 0" minW={0} h="57vh" borderRadius={30} overflow="hidden" bgGradient={calendarBoxGradient}>{SHOW_CALENDAR ? <Calendar isPortrait={false} mode={mode}/> : <RadioPanel isDarkMode={isDarkMode} />}</Box>
+          {/* Widths (px at 1280 wide, scaling with the screen): stations 243 (half its old 486),
+              notes 245, mics 365, 7-day 347 (5% under its old 365). */}
+          <Box  flex="243.2 1 0" minW={0} h="57vh" borderRadius={30} overflow="hidden" bgGradient={calendarBoxGradient}>{SHOW_CALENDAR ? <Calendar isPortrait={false} mode={mode}/> : <RadioPanel isDarkMode={isDarkMode} />}</Box>
+          {hasDeviceControls && <Box  flex="245.44 1 0" minW={0} h="57vh" borderRadius={30} overflow="hidden" bgGradient={listBoxGradient}><Notes isDarkMode={isDarkMode}/></Box>}
           {/* Mic list in the TODO slot, weekly forecast in the mic list's old slot. */}
-          <Box  flex="3 1 0" minW={0} h="57vh" borderRadius={30} bgGradient={listBoxGradient}>{SHOW_TODO ? <TodoList isPortrait={false} isDarkMode={isDarkMode}/> : <OpenMicsToday isPortrait={false} mode={mode} isDarkMode={isDarkMode}/>}</Box>
-          <Box  flex="3 1 0" minW={0} h="57vh" borderRadius={30} bgGradient={listBoxGradient}>{SHOW_TODO ? <OpenMicsToday isPortrait={false} mode={mode} isDarkMode={isDarkMode}/> : <WeeklyForecast isDarkMode={isDarkMode}/>}</Box>
+          <Box  flex="364.8 1 0" minW={0} h="57vh" borderRadius={30} bgGradient={listBoxGradient}>{SHOW_TODO ? <TodoList isPortrait={false} isDarkMode={isDarkMode}/> : <OpenMicsToday isPortrait={false} mode={mode} isDarkMode={isDarkMode}/>}</Box>
+          <Box  flex="346.56 1 0" minW={0} h="57vh" borderRadius={30} bgGradient={listBoxGradient}>{SHOW_TODO ? <OpenMicsToday isPortrait={false} mode={mode} isDarkMode={isDarkMode}/> : <WeeklyForecast isDarkMode={isDarkMode}/>}</Box>
         </Flex>
       </>
     )

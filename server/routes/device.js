@@ -14,6 +14,8 @@
 //   POST /device/stations/youtube        { url }     -> adds a YouTube station
 //   POST /device/stations/:id/position   { seconds } -> saves its play-from point
 //   POST /device/stations/:id/remove     -> removes a YouTube station
+//   GET  /device/notes                   -> the Notes panel's list
+//   PUT  /device/notes      { items }    -> saves the whole list (C:\ProgramData\homestation\notes.json)
 //   GET  /device/player/stream?role=...  -> live events (see "Radio remote" below)
 //   POST /device/player/command          -> phone -> kiosk: play/pause, station, volume, ...
 //   POST /device/player/state            -> kiosk -> phones: what it's playing (this PC only)
@@ -34,6 +36,7 @@ import { localHostOnly, thisMachineOnly } from '../local-only.js'
 import { PYTHON } from '../kasa.js'
 import scenesRouter from './scenes.js'
 import { addYouTube, readStations, removeStation, savePosition } from '../stations.js'
+import { readNotes, saveNotes } from '../notes.js'
 
 const router = Router()
 router.use(localHostOnly)
@@ -171,6 +174,25 @@ router.post('/brightness/:action', sameOriginOnly, async (req, res) => {
   } catch (err) {
     console.error(`[device] brightness ${action} failed:`, err.message)
     res.status(500).json({ error: 'failed' })
+  }
+})
+
+// --- Notes ---------------------------------------------------------------------
+
+router.get('/notes', async (_req, res) => {
+  try {
+    res.json(await readNotes())
+  } catch (err) {
+    console.error('[device] notes read failed:', err.message)
+    res.status(500).json({ error: 'failed' })
+  }
+})
+
+router.put('/notes', sameOriginOnly, async (req, res) => {
+  try {
+    res.json(await saveNotes(req.body?.items))
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message })
   }
 })
 
