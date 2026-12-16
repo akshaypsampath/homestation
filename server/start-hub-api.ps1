@@ -33,7 +33,32 @@ try {
             }
         }
     }
-    node index.js *>> (Join-Path $logDir "hub-api.log")
+    # Keep hub-api running: if node exits for any reason, log when and with
+    # what code, then start it again. Restarts come 5s apart, slowing to 60s
+    # if it keeps dying within a minute of starting (e.g. the port is taken).
+    # Stop-ScheduledTask HomestationHubApi still stops it for good: it ends
+    # this script along with node.
+    $log = Join-Path $logDir "hub-api.log"
+    $quickExits = 0
+    while ($true) {
+        $started = Get-Date
+        try {
+            node index.js *>> $log
+            $code = $LASTEXITCODE
+        }
+        catch {
+            # e.g. the log couldn't be written: still restart rather than stop.
+            $code = "error: $($_.Exception.Message)"
+        }
+        $ranSeconds = [int]((Get-Date) - $started).TotalSeconds
+        if ($ranSeconds -lt 60) { $quickExits++ } else { $quickExits = 0 }
+        $wait = if ($quickExits -ge 3) { 60 } else { 5 }
+        try {
+            "[start-hub-api] $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') hub-api exited (code $code) after ${ranSeconds}s; restarting in ${wait}s" *>> $log
+        }
+        catch {}
+        Start-Sleep -Seconds $wait
+    }
 }
 finally {
     Pop-Location
