@@ -3,6 +3,7 @@
 //
 //   POST /device/tv/on           Browser Home  -> tv.ps1 on (wake + HDMI 3)
 //   POST /device/tv/off          Fn+Esc        -> tv.ps1 off
+//   POST /device/tv/display-off  (dashboard)   -> Roku: * menu, Up, OK = "Turn display off"
 //   POST /device/volume/up       Volume Up     -> Roku ECP VolumeUp
 //   POST /device/volume/down     Volume Down   -> Roku ECP VolumeDown
 //   POST /device/volume/mute     Mute          -> Roku ECP VolumeMute
@@ -126,6 +127,34 @@ router.get('/status', (_req, res) => {
 // tv.ps1 on can take 10-30s while it waits for the TV to wake. Like the hotkey,
 // ignore extra presses while one is still in flight.
 const tvInFlight = new Set()
+
+// Roku's network API has no command for "Turn display off" (picture off, sound
+// on), so press what you would on the remote: open the * options menu, go Up
+// one (the menu wraps round to "Turn display off" on HDMI 3; going Up rather
+// than 5 Down is steadier, as the items above it can change), and select it. Any remote press turns the picture back
+// on. If a Roku update reorders that menu, change DISPLAY_OFF_KEYS.
+const DISPLAY_OFF_KEYS = ['Info', 'Up', 'Select']
+const KEY_GAP_MS = 900
+let displayOffBusy = false
+
+router.post('/tv/display-off', sameOriginOnly, async (_req, res) => {
+  if (displayOffBusy) return res.status(409).json({ error: 'busy' })
+  displayOffBusy = true
+  try {
+    for (const [i, key] of DISPLAY_OFF_KEYS.entries()) {
+      if (i) await new Promise((r) => setTimeout(r, KEY_GAP_MS))
+      const tvRes = await fetch(`http://${TV_HOST()}/keypress/${key}`, { method: 'POST', signal: AbortSignal.timeout(3000) })
+      if (!tvRes.ok) throw new Error(`TV answered ${tvRes.status} to ${key}`)
+    }
+    console.log('[device] tv display off: ok')
+    res.json({ ok: true })
+  } catch (err) {
+    console.error('[device] tv display off failed:', err.message)
+    res.status(502).json({ error: 'failed' })
+  } finally {
+    displayOffBusy = false
+  }
+})
 
 router.post('/tv/:action', sameOriginOnly, async (req, res) => {
   const { action } = req.params

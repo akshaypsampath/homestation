@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { FaPowerOff, FaTv, FaVolumeDown, FaVolumeMute, FaVolumeUp } from "react-icons/fa";
-import { MdBrightnessHigh, MdBrightnessLow } from "react-icons/md";
+import { MdBrightnessHigh, MdBrightnessLow, MdTvOff } from "react-icons/md";
 import { Box } from "@chakra-ui/react";
 import { ActionButton, ButtonPair, FluidButtons, HoldButton } from "./ControlButtons";
 import { StripDivider } from "./ControlStrip";
@@ -70,6 +70,12 @@ export default function DeviceControls({ isDarkMode, phone = false }: { isDarkMo
       <FaPowerOff />
     </ActionButton>
   );
+  // The Roku's own "Turn display off": picture off, sound keeps playing.
+  const displayOff = (
+    <ActionButton label="TV display off (sound stays on)" action={() => devicePost("tv/display-off")} isDarkMode={isDarkMode}>
+      <MdTvOff />
+    </ActionButton>
+  );
 
   // Kiosk strip: volume first (it sits beside the App Settings strip's radio
   // volume), then brightness, then TV power.
@@ -77,6 +83,7 @@ export default function DeviceControls({ isDarkMode, phone = false }: { isDarkMo
   const buttons = phone ? (
     <>
       {tvOff}
+      {displayOff}
       {tvOn}
       {brightness}
       {volume}
@@ -89,13 +96,14 @@ export default function DeviceControls({ isDarkMode, phone = false }: { isDarkMo
       {divider}
       {tvOn}
       {tvOff}
+      {displayOff}
     </>
   );
 
-  // Phone: all seven on one even row (the pairs span two columns each).
+  // Phone: all eight on one even row (the pairs span two columns each).
   return phone ? (
     <FluidButtons value={true}>
-      <Box display="grid" gridTemplateColumns="repeat(7, minmax(0, 1fr))" gap="6px" role="group" aria-label="PC Settings">
+      <Box display="grid" gridTemplateColumns="repeat(8, minmax(0, 1fr))" gap="6px" role="group" aria-label="PC Settings">
         {buttons}
       </Box>
     </FluidButtons>
