@@ -20,6 +20,7 @@
 //   GET  /device/player/stream?role=...  -> live events (see "Radio remote" below)
 //   POST /device/player/command          -> phone -> kiosk: play/pause, station, volume, ...
 //   POST /device/player/state            -> kiosk -> phones: what it's playing (this PC only)
+//   GET  /device/player/clock            -> { now }: this PC's clock, for phones syncing to the TV
 //   POST /device/spotify         Music key     -> opens the Spotify app
 //   /device/scenes/...           Alt+1..0, Alt+-, Alt+=, Alt+` -> the bedroom
 //                                light scenes; the same router as /api/scenes
@@ -277,6 +278,11 @@ router.post('/player/command', sameOriginOnly, (req, res) => {
   res.json({ ok: true })
 })
 
+// This PC's clock, so a phone playing along can line its clock up with the TV's time stamps.
+router.get('/player/clock', (_req, res) => {
+  res.set('Cache-Control', 'no-store').json({ now: Date.now() })
+})
+
 router.post('/player/state', thisMachineOnly, sameOriginOnly, (req, res) => {
   const b = req.body || {}
   lastState = {
@@ -284,6 +290,9 @@ router.post('/player/state', thisMachineOnly, sameOriginOnly, (req, res) => {
     isPlaying: !!b.isPlaying,
     volume: Number(b.volume) || 0,
     time: Number(b.time) || 0,
+    // The video's precise time, and when (this PC's clock, ms) it was read.
+    exact: Number(b.exact) || Number(b.time) || 0,
+    at: Number(b.at) || Date.now(),
     duration: Number(b.duration) || 0,
   }
   broadcastState()

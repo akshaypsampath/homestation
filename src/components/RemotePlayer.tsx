@@ -13,12 +13,15 @@ import { loadYouTubeApi, type YTPlayer } from "../services/youtube-api";
  *
  * "Listen here too" (the headphones button) makes this device a second
  * speaker: it plays the same station as the TV, starting and stopping with it.
- * Videos are kept within a couple of seconds of the TV; live radio can't be
+ * Videos follow the TV's exact time (see syncVideo below); live radio can't be
  * synced, so it runs a few seconds apart.
  */
 
-// A video more than this far from the TV's time is moved to match it.
-const DRIFT_S = 2.5;
+// Video sync. Further off than JUMP_S: jump. Between START_S and JUMP_S: play
+// at 1.25x / 0.75x until within STOP_S (smooth, no gap in the sound).
+const JUMP_S = 1.5;
+const START_S = 0.15;
+const STOP_S = 0.04;
 // If a video hasn't started this long after it should have, the browser
 // (iPhones especially) wants a tap on the video itself: it's shown for that.
 const BLOCKED_AFTER_MS = 5000;
@@ -34,7 +37,17 @@ async function postJson<T>(path: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-type KioskState = { connected: boolean; currentId?: string; isPlaying?: boolean; volume?: number; time?: number; duration?: number };
+type KioskState = {
+  connected: boolean;
+  currentId?: string;
+  isPlaying?: boolean;
+  volume?: number;
+  time?: number;
+  /** The video's precise time when read, and when that was (this PC's clock, ms). */
+  exact?: number;
+  at?: number;
+  duration?: number;
+};
 
 type Command = { type: "select" | "toggle" | "setVolume" | "seek" | "savePosition" | "reloadStations"; id?: string; value?: number };
 
@@ -57,6 +70,22 @@ export default function RemotePlayer({ children }: { children: ReactNode }) {
   const ytState = useRef(-1);
   const ytVideo = useRef<string | null>(null);
   const lastSeek = useRef(0);
+  // How far ahead of the TV to aim a jump, since playback resumes a moment after
+  // it: learnt from where each jump actually lands.
+  const seekLead = useRef(0.8);
+  const checkLanding = useRef(false);
+  const correcting = useRef(false);
+  // This device's clock minus this PC's (ms), and the latest TV state, for tvNow().
+  const clockOffset = useRef(0);
+  const kioskRef = useRef(kiosk);
+  kioskRef.current = kiosk;
+  /** Where the TV's video is right now, in seconds. */
+  const tvNow = () => {
+    const k = kioskRef.current;
+    const base = k.exact ?? k.time ?? 0;
+    if (!k.isPlaying || !k.at) return base;
+    return base + Math.max(0, Date.now() - clockOffset.current - k.at) / 1000;
+  };
 
   const loadStations = () =>
     fetch("/device/stations")
@@ -65,6 +94,30 @@ export default function RemotePlayer({ children }: { children: ReactNode }) {
         if (Array.isArray(data?.stations) && data.stations.length) setStations(data.stations);
       })
       .catch(() => {});
+
+  // Line this device's clock up with this PC's: of a few round trips, trust the quickest.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let best = Infinity;
+      for (let i = 0; i < 5 && !cancelled; i++) {
+        try {
+          const t0 = Date.now();
+          const { now } = await (await fetch("/device/player/clock", { cache: "no-store" })).json();
+          const t1 = Date.now();
+          if (t1 - t0 < best) {
+            best = t1 - t0;
+            clockOffset.current = (t0 + t1) / 2 - now;
+          }
+        } catch {
+          // keep the last good one
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     loadStations();
@@ -151,31 +204,60 @@ export default function RemotePlayer({ children }: { children: ReactNode }) {
     if (ytVideo.current !== current.videoId) {
       ytVideo.current = current.videoId;
       lastSeek.current = Date.now();
-      const opts = { videoId: current.videoId, startSeconds: (kiosk.time ?? 0) + (want ? 1 : 0) };
+      const opts = { videoId: current.videoId, startSeconds: tvNow() + (want ? seekLead.current : 0) };
+      checkLanding.current = want;
       if (want) p.loadVideoById(opts);
       else p.cueVideoById(opts);
     } else if (want) {
-      p.seekTo((kiosk.time ?? 0) + 1, true);
+      p.seekTo(tvNow() + seekLead.current, true);
       lastSeek.current = Date.now();
+      checkLanding.current = true;
       p.playVideo();
     } else {
       p.pauseVideo();
     }
-    // kiosk.time is read when starting, not followed: the drift check below does that.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ytReady, listening, want, current]);
 
-  // Keep the video within DRIFT_S of the TV (its time arrives once a second).
+  // syncVideo: four times a second, compare with where the TV is now.
   useEffect(() => {
-    const p = yt.current;
-    if (!want || current.type !== "youtube" || !p || ytState.current !== 1) return;
-    if (Date.now() - lastSeek.current < 4000) return;
-    const tv = kiosk.time ?? 0;
-    if (Math.abs(p.getCurrentTime() - tv) > DRIFT_S) {
-      p.seekTo(tv + 0.5, true);
-      lastSeek.current = Date.now();
-    }
-  }, [kiosk.time, want, current]);
+    if (!want || current.type !== "youtube") return;
+    const setRate = (p: YTPlayer, r: number) => {
+      if (p.getPlaybackRate() !== r) p.setPlaybackRate(r);
+    };
+    const timer = window.setInterval(() => {
+      const p = yt.current;
+      if (!p || ytState.current !== 1) return;
+      // Give a jump time to land before judging it.
+      if (Date.now() - lastSeek.current < 2500) return;
+      const ahead = p.getCurrentTime() - tvNow();
+      if (checkLanding.current) {
+        checkLanding.current = false;
+        seekLead.current = Math.min(4, Math.max(0, seekLead.current - ahead));
+      }
+      const rates = p.getAvailablePlaybackRates?.() ?? [1];
+      const canStretch = rates.includes(1.25) && rates.includes(0.75);
+      const off = Math.abs(ahead);
+      if (off > JUMP_S || (!canStretch && off > 0.3)) {
+        setRate(p, 1);
+        correcting.current = false;
+        p.seekTo(tvNow() + seekLead.current, true);
+        lastSeek.current = Date.now();
+        checkLanding.current = true;
+      } else if (canStretch && (off > START_S || (correcting.current && off > STOP_S))) {
+        correcting.current = true;
+        setRate(p, ahead < 0 ? 1.25 : 0.75);
+      } else if (correcting.current) {
+        correcting.current = false;
+        setRate(p, 1);
+      }
+    }, 250);
+    return () => {
+      window.clearInterval(timer);
+      correcting.current = false;
+      const p = yt.current;
+      if (p && ytReady) setRate(p, 1);
+    };
+  }, [want, current, ytReady]);
 
   // A video that should be playing but hasn't started is waiting for a tap.
   useEffect(() => {
@@ -217,7 +299,8 @@ export default function RemotePlayer({ children }: { children: ReactNode }) {
       } else if (current.type === "youtube" && yt.current && ytReady && kiosk.connected && kiosk.isPlaying) {
         ytVideo.current = current.videoId;
         lastSeek.current = Date.now();
-        yt.current.loadVideoById({ videoId: current.videoId, startSeconds: (kiosk.time ?? 0) + 1 });
+        checkLanding.current = true;
+        yt.current.loadVideoById({ videoId: current.videoId, startSeconds: tvNow() + seekLead.current });
       }
     };
     const select = (id: string) => send({ type: "select", id });

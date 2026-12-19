@@ -5,6 +5,7 @@
 // A YouTube station keeps `position`: the play-from point set by the panel's
 // save button.
 
+import { spawn } from 'node:child_process'
 import { readFile, rename, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -60,6 +61,38 @@ async function youTubeTitle(videoId) {
   }
 }
 
+// --- Mirror for RadioPlayer -----------------------------------------------------
+// RadioPlayer (akshaypsampath.github.io/radioplayer) can't reach hub-api, so
+// after a station is added or removed the list is copied to a gist, which
+// RadioPlayer reads on every load. The gist's id is in
+// ../src/config/stations-mirror.json (null = no mirror). Uses the GitHub CLI's
+// own sign-in (gh, run as this Windows user); GH_EXE overrides its path.
+const MIRROR_FILE = fileURLToPath(new URL('../src/config/stations-mirror.json', import.meta.url))
+const GH = () => process.env.GH_EXE || 'C:\\Program Files\\GitHub CLI\\gh.exe'
+let mirrorTimer = null
+
+function mirrorSoon() {
+  // A burst of changes becomes one update.
+  clearTimeout(mirrorTimer)
+  mirrorTimer = setTimeout(() => mirror().catch((err) => console.error('[stations] mirror failed:', err.message)), 1500)
+}
+
+async function mirror() {
+  const { gist } = JSON.parse(await readFile(MIRROR_FILE, 'utf8'))
+  if (!gist) return
+  const content = await readFile(FILE(), 'utf8')
+  const body = JSON.stringify({ files: { 'radio-stations.json': { content } } })
+  await new Promise((resolve, reject) => {
+    const child = spawn(GH(), ['api', '-X', 'PATCH', `gists/${gist}`, '--input', '-', '--silent'], { windowsHide: true })
+    let err = ''
+    child.stderr.on('data', (d) => (err += d))
+    child.on('error', reject)
+    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(err.trim() || `gh exited ${code}`))))
+    child.stdin.end(body)
+  })
+  console.log('[stations] mirrored to gist for RadioPlayer')
+}
+
 /** Adds a YouTube station (or returns the existing one for the same video). */
 export async function addYouTube(url) {
   const videoId = youTubeId(url)
@@ -71,6 +104,9 @@ export async function addYouTube(url) {
     if (existing) return existing
     const station = { id, type: 'youtube', name: title, videoId, url: `https://www.youtube.com/watch?v=${videoId}`, position: 0 }
     data.stations.push(station)
+    return station
+  }).then((station) => {
+    mirrorSoon()
     return station
   })
 }
@@ -92,6 +128,9 @@ export async function removeStation(id) {
     const i = data.stations.findIndex((s) => s.id === id && s.type === 'youtube')
     if (i < 0) throw Object.assign(new Error('unknown station'), { status: 404 })
     const [removed] = data.stations.splice(i, 1)
+    return removed
+  }).then((removed) => {
+    mirrorSoon()
     return removed
   })
 }

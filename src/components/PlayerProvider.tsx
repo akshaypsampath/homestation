@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import bundledStations from "../config/radio-stations.json";
+import stationsMirror from "../config/stations-mirror.json";
 import { PlayerContext, type PlayerState, type Station, type YouTubeStation } from "../services/player-context";
 import RemotePlayer from "./RemotePlayer";
 import { loadYouTubeApi, type YTPlayer } from "../services/youtube-api";
@@ -85,7 +86,16 @@ function LocalPlayer({ children, kiosk }: { children: ReactNode; kiosk: boolean 
         if (Array.isArray(data?.stations) && data.stations.length) {
           setStations(data.stations);
           setCanEdit(true);
+          return;
         }
+        // No hub-api (RadioPlayer): HomeStation's latest list, from the gist it keeps updated.
+        if (!stationsMirror.gist) return;
+        return fetch(`https://api.github.com/gists/${stationsMirror.gist}`, { cache: "no-store" })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((gist) => {
+            const list = JSON.parse(gist?.files?.["radio-stations.json"]?.content ?? "null")?.stations;
+            if (Array.isArray(list) && list.length) setStations(list);
+          });
       })
       .catch(() => {});
   }, []);
@@ -335,8 +345,10 @@ function LocalPlayer({ children, kiosk }: { children: ReactNode; kiosk: boolean 
   const wholeDuration = Math.floor(duration);
   useEffect(() => {
     if (!kiosk) return;
-    postJson("player/state", { currentId: current.id, isPlaying, volume, time: wholeTime, duration: wholeDuration }).catch(() => {});
-  }, [kiosk, current.id, isPlaying, volume, wholeTime, wholeDuration, streamEpoch]);
+    // `exact` + `at` (this PC's clock) let a phone playing along work out where the TV is right now.
+    const exact = current.type === "youtube" && yt.current && ytReady.current ? yt.current.getCurrentTime() || 0 : wholeTime;
+    postJson("player/state", { currentId: current.id, isPlaying, volume, time: wholeTime, exact, at: Date.now(), duration: wholeDuration }).catch(() => {});
+  }, [kiosk, current.id, current.type, isPlaying, volume, wholeTime, wholeDuration, streamEpoch]);
 
   return (
     <PlayerContext.Provider value={state}>
