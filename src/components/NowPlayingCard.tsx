@@ -1,5 +1,5 @@
 import { Box, Flex, Icon, Slider, SliderFilledTrack, SliderThumb, SliderTrack, Text } from "@chakra-ui/react";
-import { FaBroadcastTower, FaPause, FaPlay, FaTv, FaVolumeDown, FaVolumeUp } from "react-icons/fa";
+import { FaBroadcastTower, FaHeadphones, FaPause, FaPlay, FaTv, FaVolumeDown, FaVolumeUp } from "react-icons/fa";
 import { usePlayer } from "../services/player-context";
 import { RADIO_TILE_COLORS, clock } from "../services/radio-format";
 
@@ -54,9 +54,36 @@ export default function NowPlayingCard({ isDarkMode }: { isDarkMode: boolean }) 
           </Text>
           <Flex align="center" gap="5px" fontSize="13px" color={offline ? "orange.400" : muted} mt="2px">
             {remote && <FaTv />}
-            <Text>{remote && !offline ? `On TV · ${status}` : status}</Text>
+            <Text>{remote && !offline ? `${remote.listening ? "On TV & here" : "On TV"} · ${status}` : status}</Text>
           </Flex>
         </Box>
+        {/* Over Tailscale: also play the TV's audio on this device (a second speaker). */}
+        {remote?.toggleListening && (
+          <Box
+            as="button"
+            type="button"
+            onClick={remote.toggleListening}
+            disabled={offline}
+            opacity={offline ? 0.4 : 1}
+            flexShrink={0}
+            w="40px"
+            h="40px"
+            borderRadius="full"
+            bg={remote.blocked ? "orange.400" : remote.listening ? "blue.500" : isDarkMode ? "whiteAlpha.200" : "blackAlpha.100"}
+            color={remote.listening ? "white" : muted}
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+            fontSize="16px"
+            transition="transform 0.1s ease, background 0.15s ease"
+            _active={{ transform: "scale(0.94)" }}
+            aria-pressed={!!remote.listening}
+            aria-label={remote.blocked ? "Tap to start the audio on this device" : remote.listening ? "Stop playing on this device" : "Also play on this device"}
+            title={remote.blocked ? "Tap to start the audio here" : remote.listening ? "Stop playing here" : "Also play here"}
+          >
+            <FaHeadphones />
+          </Box>
+        )}
         <Box
           as="button"
           type="button"

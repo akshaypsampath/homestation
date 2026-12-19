@@ -46,8 +46,10 @@ export interface PlayerState {
    * Set when this page is a remote for the TV kiosk's player (opened over
    * Tailscale): everything above reflects and controls the kiosk, and nothing
    * plays here. `connected` is false while the kiosk page isn't open.
+   * `listening`: this device also plays the TV's audio ("listen here too");
+   * `blocked`: it should be, but the browser wants a tap first.
    */
-  remote: { connected: boolean } | null;
+  remote: { connected: boolean; listening?: boolean; blocked?: boolean; toggleListening?: () => void } | null;
 }
 
 export const PlayerContext = createContext<PlayerState | null>(null);

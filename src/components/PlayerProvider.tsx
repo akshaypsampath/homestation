@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import bundledStations from "../config/radio-stations.json";
 import { PlayerContext, type PlayerState, type Station, type YouTubeStation } from "../services/player-context";
 import RemotePlayer from "./RemotePlayer";
+import { loadYouTubeApi, type YTPlayer } from "../services/youtube-api";
 
 /**
  * Plays the selected station: radio streams through an <audio> element,
@@ -28,53 +29,6 @@ const RESTART_IF_LEFT_S = 5 * 60;
 /** Add ?muted=1 to the dashboard URL to load it silently (for checking changes without a second radio playing). */
 const MUTED = new URLSearchParams(window.location.search).has("muted");
 
-// Minimal slice of the YouTube IFrame API that this uses.
-interface YTPlayer {
-  loadVideoById(opts: { videoId: string; startSeconds?: number }): void;
-  playVideo(): void;
-  pauseVideo(): void;
-  seekTo(seconds: number, allowSeekAhead: boolean): void;
-  getCurrentTime(): number;
-  getDuration(): number;
-  setVolume(v: number): void;
-  mute(): void;
-  destroy(): void;
-}
-interface YTNamespace {
-  Player: new (
-    el: HTMLElement,
-    opts: {
-      width: string;
-      height: string;
-      playerVars: Record<string, number>;
-      events: {
-        onReady: () => void;
-        onStateChange: (e: { data: number }) => void;
-        onError: (e: { data: number }) => void;
-      };
-    },
-  ) => YTPlayer;
-}
-declare global {
-  interface Window {
-    YT?: YTNamespace;
-    onYouTubeIframeAPIReady?: () => void;
-  }
-}
-
-let ytApi: Promise<YTNamespace> | null = null;
-function loadYouTubeApi(): Promise<YTNamespace> {
-  if (!ytApi) {
-    ytApi = new Promise((resolve) => {
-      if (window.YT?.Player) return resolve(window.YT);
-      window.onYouTubeIframeAPIReady = () => resolve(window.YT as YTNamespace);
-      const s = document.createElement("script");
-      s.src = "https://www.youtube.com/iframe_api";
-      document.head.appendChild(s);
-    });
-  }
-  return ytApi;
-}
 
 async function postJson<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/device/${path}`, {
