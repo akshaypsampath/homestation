@@ -65,6 +65,46 @@
       "videoId": "IS6yiMGlYkE",
       "url": "https://www.youtube.com/watch?v=IS6yiMGlYkE",
       "position": 0
+    },
+    {
+      "id": "yt-ZToicYcHIOU",
+      "type": "youtube",
+      "name": "Daily Calm | 10 Minute Mindfulness Meditation | Be Present",
+      "videoId": "ZToicYcHIOU",
+      "url": "https://www.youtube.com/watch?v=ZToicYcHIOU",
+      "position": 0
+    },
+    {
+      "id": "yt-FfSQ-raanb8",
+      "type": "youtube",
+      "name": "10 Hours of White Noise for Sleeping",
+      "videoId": "FfSQ-raanb8",
+      "url": "https://www.youtube.com/watch?v=FfSQ-raanb8",
+      "position": 0
+    },
+    {
+      "id": "yt-rFZHOHl-L8A",
+      "type": "youtube",
+      "name": "lofi hip hop radio 📚 beats to relax/study to",
+      "videoId": "rFZHOHl-L8A",
+      "url": "https://www.youtube.com/watch?v=rFZHOHl-L8A",
+      "position": 0
+    },
+    {
+      "id": "yt-ATflA6WOy0I",
+      "type": "youtube",
+      "name": "Vishnu Sahasranamam - M.S.Subbulakshmi",
+      "videoId": "ATflA6WOy0I",
+      "url": "https://www.youtube.com/watch?v=ATflA6WOy0I",
+      "position": 0
+    },
+    {
+      "id": "yt-krGYd5tZe0A",
+      "type": "youtube",
+      "name": "MS Subbulakshmi Sri Venkateswara Suprabhatham | Lyrical Video",
+      "videoId": "krGYd5tZe0A",
+      "url": "https://www.youtube.com/watch?v=krGYd5tZe0A",
+      "position": 0
     }
   ]
 }
