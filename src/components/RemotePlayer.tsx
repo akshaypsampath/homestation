@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import bundledStations from "../config/radio-stations.json";
 import { PlayerContext, type PlayerState, type Station, type YouTubeStation } from "../services/player-context";
 import { loadYouTubeApi, type YTPlayer } from "../services/youtube-api";
+import { useMediaSession } from "../services/media-session";
 
 /**
  * Player for a page opened from another device over Tailscale: it plays
@@ -393,6 +394,28 @@ export default function RemotePlayer({ children }: { children: ReactNode }) {
       },
     };
   }, [stations, current, kiosk, dragVolume, listening, needsTap, blocked, ytReady, syncMs]);
+
+  // Lock screen while this phone plays the TV's radio: pausing there stops it
+  // here only (the TV carries on); play starts it again, live.
+  const [phonePaused, setPhonePaused] = useState(false);
+  useEffect(() => setPhonePaused(false), [listening, current, want]);
+  useMediaSession({
+    active: listening && current.type === "stream",
+    title: current.name,
+    playing: want && !phonePaused,
+    onPlay: () => {
+      const a = audioRef.current;
+      if (!a || !want) return;
+      setPhonePaused(false);
+      a.src = current.url;
+      streamSrc.current = current.url;
+      a.play().catch(() => setNeedsTap(true));
+    },
+    onPause: () => {
+      setPhonePaused(true);
+      audioRef.current?.pause();
+    },
+  });
 
   const showVideo = blocked && current.type === "youtube";
   return (

@@ -4,6 +4,7 @@ import stationsMirror from "../config/stations-mirror.json";
 import { PlayerContext, type PlayerState, type Station, type YouTubeStation } from "../services/player-context";
 import RemotePlayer from "./RemotePlayer";
 import { loadYouTubeApi, type YTPlayer } from "../services/youtube-api";
+import { useMediaSession } from "../services/media-session";
 
 /**
  * Plays the selected station: radio streams through an <audio> element,
@@ -349,6 +350,21 @@ function LocalPlayer({ children, kiosk }: { children: ReactNode; kiosk: boolean 
     const exact = current.type === "youtube" && yt.current && ytReady.current ? yt.current.getCurrentTime() || 0 : wholeTime;
     postJson("player/state", { currentId: current.id, isPlaying, volume, time: wholeTime, exact, at: Date.now(), duration: wholeDuration }).catch(() => {});
   }, [kiosk, current.id, current.type, isPlaying, volume, wholeTime, wholeDuration, streamEpoch]);
+
+  // A phone playing radio itself (RadioPlayer): station name and play/pause on
+  // the lock screen. Play reconnects, so it's live rather than a stale buffer.
+  useMediaSession({
+    active: !kiosk && current.type === "stream",
+    title: current.name,
+    playing: isPlaying,
+    onPlay: () => {
+      const a = audioRef.current;
+      if (!a) return;
+      a.load();
+      a.play().catch(() => {});
+    },
+    onPause: () => audioRef.current?.pause(),
+  });
 
   return (
     <PlayerContext.Provider value={state}>
