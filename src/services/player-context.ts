@@ -49,7 +49,15 @@ export interface PlayerState {
    * `listening`: this device also plays the TV's audio ("listen here too");
    * `blocked`: it should be, but the browser wants a tap first.
    */
-  remote: { connected: boolean; listening?: boolean; blocked?: boolean; toggleListening?: () => void } | null;
+  remote: {
+    connected: boolean;
+    listening?: boolean;
+    blocked?: boolean;
+    toggleListening?: () => void;
+    /** This device's video timing tweak in ms (+ = plays earlier than the TV). */
+    syncMs?: number;
+    nudgeSync?: (deltaMs: number) => void;
+  } | null;
 }
 
 export const PlayerContext = createContext<PlayerState | null>(null);

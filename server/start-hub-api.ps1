@@ -43,8 +43,13 @@ try {
     while ($true) {
         $started = Get-Date
         try {
-            node index.js *>> $log
+            # Under 'Stop', Windows PowerShell turns node's first stderr line
+            # (any console.error) into a terminating error, which killed
+            # hub-api and lost the message. 'Continue' just logs the line.
+            $ErrorActionPreference = 'Continue'
+            node index.js 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath $log -Append -Encoding Unicode
             $code = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
         }
         catch {
             # e.g. the log couldn't be written: still restart rather than stop.

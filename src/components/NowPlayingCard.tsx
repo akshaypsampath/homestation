@@ -118,6 +118,36 @@ export default function NowPlayingCard({ isDarkMode }: { isDarkMode: boolean }) 
         </Slider>
         <FaVolumeUp />
       </Flex>
+      {/* While this phone plays a video along with the TV: nudge its timing. */}
+      {remote?.listening && isVideo && remote.nudgeSync && (
+        <Flex align="center" gap="8px" mt="12px" color={muted} fontSize="13px">
+          <Text flex={1}>Phone behind? Tap +</Text>
+          {([-50, 50] as const).map((d) => (
+            <Box
+              key={d}
+              as="button"
+              type="button"
+              onClick={() => remote.nudgeSync?.(d)}
+              w="52px"
+              h="30px"
+              borderRadius="full"
+              bg={isDarkMode ? "whiteAlpha.200" : "blackAlpha.100"}
+              fontSize="13px"
+              fontWeight="semibold"
+              transition="transform 0.1s ease"
+              _active={{ transform: "scale(0.94)" }}
+              order={d < 0 ? 0 : 2}
+              aria-label={d < 0 ? "Play this phone 50 milliseconds later" : "Play this phone 50 milliseconds earlier"}
+            >
+              {d < 0 ? "−50" : "+50"}
+            </Box>
+          ))}
+          <Text order={1} minW="56px" textAlign="center" sx={{ fontVariantNumeric: "tabular-nums" }}>
+            {(remote.syncMs ?? 0) > 0 ? "+" : ""}
+            {remote.syncMs ?? 0}ms
+          </Text>
+        </Flex>
+      )}
     </Box>
   );
 }

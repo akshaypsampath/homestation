@@ -25,6 +25,18 @@ const STOP_S = 0.04;
 // If a video hasn't started this long after it should have, the browser
 // (iPhones especially) wants a tap on the video itself: it's shown for that.
 const BLOCKED_AFTER_MS = 5000;
+// The phone's own timing tweak (ms; + plays the phone earlier), for delays the
+// players can't see: TV audio processing, Bluetooth headphones. Kept per device.
+const SYNC_KEY = "homestation.phoneSyncMs";
+const SYNC_MAX_MS = 1000;
+const readSyncMs = () => {
+  try {
+    const v = Number(localStorage.getItem(SYNC_KEY));
+    return Number.isFinite(v) ? Math.max(-SYNC_MAX_MS, Math.min(SYNC_MAX_MS, v)) : 0;
+  } catch {
+    return 0;
+  }
+};
 
 async function postJson<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/device/${path}`, {
@@ -75,14 +87,27 @@ export default function RemotePlayer({ children }: { children: ReactNode }) {
   const seekLead = useRef(0.8);
   const checkLanding = useRef(false);
   const correcting = useRef(false);
-  // This device's clock minus this PC's (ms), and the latest TV state, for tvNow().
+  // This device's clock minus this PC's (ms), and the latest TV state, for target().
   const clockOffset = useRef(0);
   const kioskRef = useRef(kiosk);
   kioskRef.current = kiosk;
-  /** Where the TV's video is right now, in seconds. */
-  const tvNow = () => {
+  const [syncMs, setSyncMs] = useState(readSyncMs);
+  const syncMsRef = useRef(syncMs);
+  syncMsRef.current = syncMs;
+  // Set by a tap on -/+ so even a 50ms change gets corrected straight away.
+  const nudged = useRef(false);
+  useEffect(() => {
+    try {
+      localStorage.setItem(SYNC_KEY, String(syncMs));
+    } catch {
+      // private browsing: just not remembered
+    }
+  }, [syncMs]);
+  /** Where this device's video should be right now: where the TV's is, plus the tweak. */
+  const target = () => {
     const k = kioskRef.current;
-    const base = k.exact ?? k.time ?? 0;
+    const tweak = syncMsRef.current / 1000;
+    const base = (k.exact ?? k.time ?? 0) + tweak;
     if (!k.isPlaying || !k.at) return base;
     return base + Math.max(0, Date.now() - clockOffset.current - k.at) / 1000;
   };
@@ -204,12 +229,12 @@ export default function RemotePlayer({ children }: { children: ReactNode }) {
     if (ytVideo.current !== current.videoId) {
       ytVideo.current = current.videoId;
       lastSeek.current = Date.now();
-      const opts = { videoId: current.videoId, startSeconds: tvNow() + (want ? seekLead.current : 0) };
+      const opts = { videoId: current.videoId, startSeconds: target() + (want ? seekLead.current : 0) };
       checkLanding.current = want;
       if (want) p.loadVideoById(opts);
       else p.cueVideoById(opts);
     } else if (want) {
-      p.seekTo(tvNow() + seekLead.current, true);
+      p.seekTo(target() + seekLead.current, true);
       lastSeek.current = Date.now();
       checkLanding.current = true;
       p.playVideo();
@@ -229,7 +254,7 @@ export default function RemotePlayer({ children }: { children: ReactNode }) {
       if (!p || ytState.current !== 1) return;
       // Give a jump time to land before judging it.
       if (Date.now() - lastSeek.current < 2500) return;
-      const ahead = p.getCurrentTime() - tvNow();
+      const ahead = p.getCurrentTime() - target();
       if (checkLanding.current) {
         checkLanding.current = false;
         seekLead.current = Math.min(4, Math.max(0, seekLead.current - ahead));
@@ -237,13 +262,15 @@ export default function RemotePlayer({ children }: { children: ReactNode }) {
       const rates = p.getAvailablePlaybackRates?.() ?? [1];
       const canStretch = rates.includes(1.25) && rates.includes(0.75);
       const off = Math.abs(ahead);
-      if (off > JUMP_S || (!canStretch && off > 0.3)) {
+      const nudge = nudged.current;
+      nudged.current = false;
+      if (off > JUMP_S || (!canStretch && (off > 0.3 || (nudge && off > STOP_S)))) {
         setRate(p, 1);
         correcting.current = false;
-        p.seekTo(tvNow() + seekLead.current, true);
+        p.seekTo(target() + seekLead.current, true);
         lastSeek.current = Date.now();
         checkLanding.current = true;
-      } else if (canStretch && (off > START_S || (correcting.current && off > STOP_S))) {
+      } else if (canStretch && (off > START_S || ((correcting.current || nudge) && off > STOP_S))) {
         correcting.current = true;
         setRate(p, ahead < 0 ? 1.25 : 0.75);
       } else if (correcting.current) {
@@ -300,7 +327,7 @@ export default function RemotePlayer({ children }: { children: ReactNode }) {
         ytVideo.current = current.videoId;
         lastSeek.current = Date.now();
         checkLanding.current = true;
-        yt.current.loadVideoById({ videoId: current.videoId, startSeconds: tvNow() + seekLead.current });
+        yt.current.loadVideoById({ videoId: current.videoId, startSeconds: target() + seekLead.current });
       }
     };
     const select = (id: string) => send({ type: "select", id });
@@ -316,7 +343,17 @@ export default function RemotePlayer({ children }: { children: ReactNode }) {
       time: kiosk.time ?? 0,
       duration: kiosk.duration ?? 0,
       canEdit: true,
-      remote: { connected: kiosk.connected, listening, blocked, toggleListening },
+      remote: {
+        connected: kiosk.connected,
+        listening,
+        blocked,
+        toggleListening,
+        syncMs,
+        nudgeSync: (deltaMs: number) => {
+          nudged.current = true;
+          setSyncMs((v) => Math.max(-SYNC_MAX_MS, Math.min(SYNC_MAX_MS, v + deltaMs)));
+        },
+      },
       attachVideo: () => {},
       select,
       next: () => step(1),
@@ -355,7 +392,7 @@ export default function RemotePlayer({ children }: { children: ReactNode }) {
         await postJson("spotify");
       },
     };
-  }, [stations, current, kiosk, dragVolume, listening, needsTap, blocked, ytReady]);
+  }, [stations, current, kiosk, dragVolume, listening, needsTap, blocked, ytReady, syncMs]);
 
   const showVideo = blocked && current.type === "youtube";
   return (
