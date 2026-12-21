@@ -105,6 +105,30 @@
       "videoId": "krGYd5tZe0A",
       "url": "https://www.youtube.com/watch?v=krGYd5tZe0A",
       "position": 0
+    },
+    {
+      "id": "yt-_yhBlE3D9cc",
+      "type": "youtube",
+      "name": "Sri Venkatesha Stotram - Invoking the Lord's Mercy",
+      "videoId": "_yhBlE3D9cc",
+      "url": "https://www.youtube.com/watch?v=_yhBlE3D9cc",
+      "position": 0
+    },
+    {
+      "id": "yt-L3mArB4krNo",
+      "type": "youtube",
+      "name": "AR Rahman Hits | Gentleman Tamil Movie Songs | Video Jukebox | Arjun | Madhoo | Shankar | AR Rahman",
+      "videoId": "L3mArB4krNo",
+      "url": "https://www.youtube.com/watch?v=L3mArB4krNo",
+      "position": 0
+    },
+    {
+      "id": "yt-_KIC7F_oiok",
+      "type": "youtube",
+      "name": "Kadhalan Video Jukebox | Kadhalan All Songs | Prabhu Deva | Nagma | Vadivelu | A.R.Rahman",
+      "videoId": "_KIC7F_oiok",
+      "url": "https://www.youtube.com/watch?v=_KIC7F_oiok",
+      "position": 0
     }
   ]
 }
