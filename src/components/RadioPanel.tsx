@@ -163,10 +163,11 @@ export default function RadioPanel({ isDarkMode, phone = false, listenOnly = fal
   return (
     <VStack w="100%" h={phone ? "auto" : "100%"} spacing="0.6em" p="0.8em" align="stretch" position="relative">
       {/* All stations as a grid filling the panel; scrolls down if there are more than fit.
-          On the phone the panel sizes to its tiles, up to four rows, then scrolls. */}
+          On the phone the panel sizes to its tiles, up to four rows (five on RadioPlayer,
+          which has the screen to itself), then scrolls. */}
       <Box
         flex={phone ? undefined : 1}
-        maxH={phone ? "calc(4 * 3.4em + 3 * 0.5em + 10px)" : undefined}
+        maxH={phone ? (listenOnly ? "calc(5 * 3.4em + 4 * 0.5em + 10px)" : "calc(4 * 3.4em + 3 * 0.5em + 10px)") : undefined}
         minH={0}
         overflowY="auto"
         p="5px"
