@@ -160,8 +160,8 @@ function App() {
       <>
         <Flex w="100%" justifyContent="space-between" alignItems="center" gap={4} px={4} py={2} mt="3vh" className="marquee">
           {headerStrips}
-          <Heading color={headingColor}>{(mode === 'tomorrow' ? currentTime.plus({ days: 1 }) : currentTime).toLocaleString(DateTime.DATE_MED_WITH_WEEKDAY)}</Heading>
-          <Heading color="red">{currentTime.toLocaleString(DateTime.TIME_SIMPLE)}</Heading>
+          <Heading color={headingColor} fontSize="min(2.25rem, 2.1vw)" whiteSpace="nowrap">{(mode === 'tomorrow' ? currentTime.plus({ days: 1 }) : currentTime).toLocaleString(DateTime.DATE_MED_WITH_WEEKDAY)}</Heading>
+          <Heading color="red" whiteSpace="nowrap">{currentTime.toLocaleString(DateTime.TIME_SIMPLE)}</Heading>
         </Flex>
         {hasDeviceControls && <Box mx={4}><LightControls isDarkMode={isDarkMode} bgGradient={radioBoxGradient}/></Box>}
         <Flex w="100%" alignItems="center" p={4} gap={4}>

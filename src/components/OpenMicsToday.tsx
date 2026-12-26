@@ -1,122 +1,54 @@
-import { Box, Image, Text, Center } from "@chakra-ui/react";
-import { useEffect, useState } from "react";
+import { Box } from "@chakra-ui/react";
 import { DateTime } from "luxon";
-import { findDocumentByName, getDocumentImagesByDay, isAuthenticated } from "../services/google-auth-service";
 import type { ViewMode } from "./RightNowTomorrowToggle";
 
-const CREAM = '#f3ead9';
+const MICS_URL = "https://akshaypsampath.github.io/nyc-open-mics/index.html";
 
-export default function OpenMicsToday({ isPortrait: _isPortrait, mode = 'now', isDarkMode = false }: { isPortrait: boolean; mode?: ViewMode; isDarkMode?: boolean }) {
-  const primaryTextColor = isDarkMode ? CREAM : 'black';
-  const mutedTextColor = isDarkMode ? 'whiteAlpha.700' : 'gray.400';
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+// How wide this browser's scrollbars are (0 on phones, where they float).
+const SCROLLBAR_PX = (() => {
+  const el = document.createElement("div");
+  el.style.cssText = "position:absolute;visibility:hidden;width:100px;height:100px;overflow:scroll";
+  document.documentElement.appendChild(el);
+  const width = el.offsetWidth - el.clientWidth;
+  el.remove();
+  return width;
+})();
 
-  useEffect(() => {
-    const fetchMicImage = async () => {
-      if (!isAuthenticated()) {
-        setLoading(false);
-        return;
-      }
+/** The Eye Candy Open Mics site, opened on today's list (tomorrow's in "tomorrow" mode). */
+export default function OpenMicsToday({ isPortrait, mode = 'now', isDarkMode = false }: { isPortrait: boolean; mode?: ViewMode; isDarkMode?: boolean }) {
+  // The site goes by New York's date, so this does too. App re-renders every
+  // 30s, so the day rolls over by itself at midnight.
+  const day = DateTime.now().setZone('America/New_York').plus({ days: mode === 'tomorrow' ? 1 : 0 }).setLocale('en').toFormat('cccc').toLowerCase();
 
-      try {
-        setLoading(true);
-        setError(null);
+  // Zoomed out so more mics fit; a little less on the phone, to keep its buttons easy to tap.
+  const zoom = isPortrait ? 0.8 : 0.7;
 
-        // Find the document by name
-        console.log('Searching for document: small print Eye Candy Mic List - Fall 2025');
-        const documentId = await findDocumentByName("small print Eye Candy Mic List - Fall 2025");
-        console.log('Found document ID:', documentId);
+  // The site has a different background colour each day. Drop the colour and
+  // brighten until that background is pure white (all seven get there), then
+  // blend it away so the panel's own background shows: black text by day,
+  // inverted to white by night.
+  const look = isDarkMode
+    ? { filter: 'grayscale(1) brightness(1.7) invert(1)', mixBlendMode: 'screen' as const }
+    : { filter: 'grayscale(1) brightness(1.7)', mixBlendMode: 'multiply' as const };
 
-        if (!documentId) {
-          throw new Error('Document ID not found');
-        }
-
-        // Get images organized by day
-        console.log('Fetching document images for ID:', documentId);
-        const imagesByDay = await getDocumentImagesByDay(documentId);
-        console.log('Retrieved images by day:', imagesByDay);
-
-        // Get current day of the week (tomorrow's, in "tomorrow" mode)
-        const targetDay = mode === 'tomorrow' ? DateTime.now().plus({ days: 1 }) : DateTime.now();
-        const currentDay = targetDay.toFormat('EEEE'); // Full day name (Monday, Tuesday, etc.)
-        console.log('Current day:', currentDay);
-        
-        // Find image for current day
-        const dayImage = imagesByDay[currentDay];
-        if (dayImage) {
-          setImageUrl(dayImage);
-        } else {
-          throw new Error(`No image found for ${currentDay}`);
-        }
-      } catch (err) {
-        console.error('Error fetching mic image:', err);
-        const errorMessage = err instanceof Error ? err.message : 'Failed to load mic image';
-        setError(errorMessage);
-        console.error('Full error details:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchMicImage();
-
-    // Re-fetch when authentication changes
-    const handleAuthChange = () => {
-      fetchMicImage();
-    };
-    
-    window.addEventListener('googleAuthChange', handleAuthChange);
-
-    return () => {
-      window.removeEventListener('googleAuthChange', handleAuthChange);
-    };
-  }, [mode]);
-
-  if (loading) {
-    return (
-      <Box w="100%" h="100%" display="flex" alignItems="center" justifyContent="center">
-        <Text color={primaryTextColor}>Loading...</Text>
-      </Box>
-    );
-  }
-
-  if (error) {
-    return (
-      <Box w="100%" h="100%" display="flex" alignItems="center" justifyContent="center" p={4}>
-        <Text fontSize="0.9em" color="red.300">{error}</Text>
-      </Box>
-    );
-  }
-
-  if (!isAuthenticated()) {
-    return (
-      <Box w="100%" h="100%" display="flex" alignItems="center" justifyContent="center" p={4}>
-        <Text fontSize="0.9em" color={mutedTextColor}>Please sign in to view mic image</Text>
-      </Box>
-    );
-  }
-
-  if (!imageUrl) {
-    return (
-      <Box w="100%" h="100%" display="flex" alignItems="center" justifyContent="center" p={4}>
-        <Text fontSize="0.9em" color={mutedTextColor}>No image found for today</Text>
-      </Box>
-    );
-  }
+  // Crop the site's own title off the top. Its style.css makes the title's
+  // height (page width - 32px) / 9.8 * 0.9, plus 34px of spacing (16 of it kept).
+  // A % margin goes by the panel's width, so this holds at any size.
+  const perPx = 0.9 / 9.8;
+  const crop = `calc(-${perPx * 100}% - ${zoom * (18 + perPx * (SCROLLBAR_PX - 32))}px)`;
 
   return (
-    <Center w="100%" h="100%" p={4} borderRadius={30} overflow="hidden">
-      <Image
-        src={imageUrl}
-        alt="Mic for today"
-        maxW="100%"
-        maxH="100%"
-        objectFit="contain"
-        borderRadius={12}
+    <Box position="relative" w="100%" h="100%" borderRadius="inherit" overflow="hidden">
+      <Box position="absolute" inset={0} mt={crop}>
+      {/* Keyed by day: a new day loads the page afresh, with the latest list.
+          Its scrollbar hangs past the edge, hidden like the other panels'; it still scrolls. */}
+      <iframe
+        key={day}
+        src={`${MICS_URL}#${day}`}
+        title="NYC open mics"
+        style={{ display: 'block', width: `calc(${100 / zoom}% + ${SCROLLBAR_PX}px)`, maxWidth: 'none', height: `${100 / zoom}%`, border: 0, transform: `scale(${zoom})`, transformOrigin: '0 0', ...look }}
       />
-    </Center>
+      </Box>
+    </Box>
   );
 }
-
